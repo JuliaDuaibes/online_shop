@@ -1,0 +1,26 @@
+CREATE TABLE IF NOT EXISTS users (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL UNIQUE,
+    password_hash VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    role ENUM('customer', 'admin') NOT NULL DEFAULT 'customer'
+) ENGINE=InnoDB;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS full_name VARCHAR(150) CHARACTER SET utf8mb4 NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS phone VARCHAR(40) CHARACTER SET utf8mb4 NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    token_hash BINARY(32) NOT NULL PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    expires_at DATETIME NOT NULL,
+    INDEX (expires_at),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS profile_image_chunks (
+    user_id INT UNSIGNED NOT NULL,
+    chunk_index INT UNSIGNED NOT NULL,
+    data MEDIUMBLOB NOT NULL,
+    PRIMARY KEY (user_id, chunk_index),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
