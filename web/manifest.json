@@ -3,7 +3,7 @@
     "short_name": "oline_shop",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#ffffff",
+    "background_color": "#faf5ef",
     "theme_color": "#671c32",
     "description": "A new Flutter project.",
     "orientation": "portrait-primary",

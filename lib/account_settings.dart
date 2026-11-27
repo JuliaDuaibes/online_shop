@@ -14,14 +14,16 @@ class AccountSettings extends StatefulWidget {
     required this.language,
     required this.onPhotoChanged,
     required this.onSessionEnded,
-    this.onSignOut,
+    required this.onSignOut,
+    required this.buildFooter,
   });
 
   final AuthApi api;
   final Widget language;
   final ValueChanged<Uint8List?> onPhotoChanged;
   final VoidCallback onSessionEnded;
-  final VoidCallback? onSignOut;
+  final Future<void> Function() onSignOut;
+  final Widget Function(bool enabled) buildFooter;
 
   @override
   State<AccountSettings> createState() => _AccountSettingsState();
@@ -62,8 +64,9 @@ class _AccountSettingsState extends State<AccountSettings> {
   }
 
   void showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> run(Future<void> Function() action) async {
@@ -168,231 +171,346 @@ class _AccountSettingsState extends State<AccountSettings> {
     });
   }
 
-  Widget section(String title, IconData icon, List<Widget> fields) => Card(
-    margin: EdgeInsets.zero,
-    shape: catalogShape(20),
-    color: catalogSurface,
-    clipBehavior: Clip.antiAlias,
-    elevation: 0,
+  Widget sectionTitle(String title) => Semantics(
+    header: true,
+    child: Text(
+      title,
+      style: const TextStyle(
+        color: catalogPrimary,
+        fontSize: ShopFontSize.sectionTitle,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+
+  Widget field({
+    required String title,
+    IconData? icon,
+    required Widget Function(InputDecoration) buildField,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ColoredBox(
-          color: catalogBlush,
-          child: ListTile(
-            leading: Icon(icon, color: catalogBurgundy),
-            title: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: catalogBurgundy,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+        Text(
+          title,
+          style: const TextStyle(
+            color: catalogText,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: fields,
+        const SizedBox(height: 5),
+        Semantics(
+          label: title,
+          child: buildField(
+            InputDecoration(
+              suffixIcon: icon == null ? null : Icon(icon, size: 20),
+              counterText: '',
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 11,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(11),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(11),
+                borderSide: const BorderSide(color: catalogBorder),
+              ),
+            ),
           ),
         ),
       ],
     ),
   );
 
-  Widget photoEditor() => Column(
-    children: [
-      ProfileAvatar(photo: replacementPhoto ?? profile?.photo, size: 84),
-      const SizedBox(height: 8),
-      TextButton.icon(
-        onPressed: busy || pickingPhoto ? null : choosePhoto,
-        icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-        label: Text(label('تغيير الصورة', 'Change Photo')),
+  Widget photoEditor() => Center(
+    child: Stack(
+      alignment: Alignment.bottomRight,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: catalogSurface,
+            shape: BoxShape.circle,
+            border: Border.all(color: catalogBorder),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: ProfileAvatar(
+              photo: replacementPhoto ?? profile?.photo,
+              size: 86,
+            ),
+          ),
+        ),
+        IconButton.filled(
+          onPressed: busy || pickingPhoto ? null : choosePhoto,
+          tooltip: label('تغيير الصورة', 'Change Photo'),
+          style: IconButton.styleFrom(
+            backgroundColor: catalogPrimary,
+            foregroundColor: catalogSurface,
+            side: const BorderSide(color: catalogSurface, width: 2),
+          ),
+          icon: const Icon(Icons.photo_camera_outlined, size: 22),
+        ),
+      ],
+    ),
+  );
+
+  Widget accountForm() => Card(
+    shape: catalogShape(18),
+    color: catalogSurface,
+    margin: EdgeInsets.zero,
+    elevation: 0,
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: ResponsivePair(
+        spacing: 24,
+        first: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: sectionTitle(
+                    label('المعلومات الشخصية', 'Personal Information'),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                photoEditor(),
+              ],
+            ),
+            const SizedBox(height: 14),
+            field(
+              title: label('البريد الإلكتروني', 'Email'),
+              icon: Icons.lock_outline,
+              buildField: (decoration) => TextFormField(
+                key: const ValueKey('profile-email'),
+                initialValue: profile!.email,
+                readOnly: true,
+                textDirection: TextDirection.ltr,
+                decoration: decoration,
+              ),
+            ),
+            field(
+              title: label('الاسم الكامل', 'Full Name'),
+              buildField: (decoration) => TextField(
+                key: const ValueKey('profile-name'),
+                controller: name,
+                enabled: !busy,
+                maxLength: 150,
+                decoration: decoration,
+              ),
+            ),
+            field(
+              title: label('رقم الهاتف', 'Phone Number'),
+              buildField: (decoration) => TextField(
+                key: const ValueKey('profile-phone'),
+                controller: phone,
+                enabled: !busy,
+                maxLength: 40,
+                keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr,
+                decoration: decoration,
+              ),
+            ),
+            OutlinedButton(
+              onPressed: busy || pickingPhoto ? null : save,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: catalogPrimary,
+                side: const BorderSide(color: catalogPrimary),
+                minimumSize: const Size(0, 46),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(label('حفظ التغييرات', 'Save Changes')),
+            ),
+          ],
+        ),
+        second: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            sectionTitle(label('تغيير كلمة المرور', 'Change Password')),
+            const SizedBox(height: 14),
+            Form(
+              key: passwordForm,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  field(
+                    title: label('كلمة المرور الحالية', 'Current Password'),
+                    buildField: (decoration) => _PasswordField(
+                      controller: current,
+                      decoration: decoration,
+                      enabled: !busy,
+                      validator: (value) =>
+                          value!.isEmpty || value.runes.length > 256
+                          ? label(
+                              'أدخل كلمة المرور الحالية',
+                              'Enter your current password (up to 256 characters)',
+                            )
+                          : null,
+                    ),
+                  ),
+                  field(
+                    title: label('كلمة المرور الجديدة', 'New Password'),
+                    buildField: (decoration) => _PasswordField(
+                      controller: replacement,
+                      decoration: decoration,
+                      enabled: !busy,
+                      validator: (value) =>
+                          value!.runes.length < 12 || value.runes.length > 256
+                          ? label(
+                              'استخدم من 12 إلى 256 حرفًا',
+                              'Use 12–256 characters',
+                            )
+                          : null,
+                    ),
+                  ),
+                  field(
+                    title: label(
+                      'تأكيد كلمة المرور الجديدة',
+                      'Confirm New Password',
+                    ),
+                    buildField: (decoration) => _PasswordField(
+                      controller: confirmation,
+                      decoration: decoration,
+                      enabled: !busy,
+                      validator: (value) => value != replacement.text
+                          ? label(
+                              'كلمتا المرور غير متطابقتين',
+                              'Passwords do not match',
+                            )
+                          : null,
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: busy || pickingPhoto ? null : changePassword,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(label('تغيير كلمة المرور', 'Change Password')),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ],
+    ),
   );
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: profile == null || !busy,
-    child: Scaffold(
-      appBar: AppBar(
-        title: Text(
-          label('إعدادات الحساب', 'Account Settings'),
-          style: const TextStyle(
-            color: catalogBurgundy,
-            fontWeight: FontWeight.bold,
+  Widget build(BuildContext context) {
+    final enabled = !busy && !pickingPhoto;
+    return PopScope(
+      canPop: enabled,
+      child: Scaffold(
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: widget.buildFooter(enabled),
           ),
         ),
-        actions: [
-          widget.language,
-          if (widget.onSignOut != null)
-            IconButton(
-              onPressed: busy ? null : widget.onSignOut,
-              tooltip: label('تسجيل الخروج', 'Sign out'),
-              icon: const Icon(Icons.logout),
-            ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: profile == null
-          ? Center(
-              child: busy
-                  ? const CircularProgressIndicator()
-                  : TextButton(
-                      onPressed: load,
-                      child: Text(label('إعادة المحاولة', 'Retry')),
-                    ),
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 540),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+        body: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
                     children: [
-                      section(
-                        label('المعلومات الشخصية', 'Personal Information'),
-                        Icons.person_outline,
-                        [
-                          photoEditor(),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            initialValue: profile!.email,
-                            readOnly: true,
-                            textDirection: TextDirection.ltr,
-                            decoration: InputDecoration(
-                              labelText: label('البريد الإلكتروني', 'Email'),
-                              suffixIcon: const Icon(Icons.lock_outline),
-                              fillColor: catalogSurface,
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            label('حسابي', 'My account'),
+                            style: const TextStyle(
+                              color: catalogText,
+                              fontSize: ShopFontSize.pageTitle,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          TextField(
-                            controller: name,
-                            enabled: !busy,
-                            maxLength: 150,
-                            decoration: InputDecoration(
-                              labelText: label('الاسم الكامل', 'Full Name'),
-                              counterText: '',
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          TextField(
-                            controller: phone,
-                            enabled: !busy,
-                            maxLength: 40,
-                            keyboardType: TextInputType.phone,
-                            textDirection: TextDirection.ltr,
-                            decoration: InputDecoration(
-                              labelText: label('رقم الهاتف', 'Phone Number'),
-                              counterText: '',
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            onPressed: busy || pickingPhoto ? null : save,
-                            child: Text(label('حفظ التغييرات', 'Save Changes')),
-                          ),
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 16),
-                      section(
-                        label('تغيير كلمة المرور', 'Change Password'),
-                        Icons.lock_outline,
-                        [
-                          Form(
-                            key: passwordForm,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _PasswordField(
-                                  controller: current,
-                                  label: label(
-                                    'كلمة المرور الحالية',
-                                    'Current Password',
-                                  ),
-                                  enabled: !busy,
-                                  validator: (value) =>
-                                      value!.isEmpty || value.runes.length > 256
-                                      ? label(
-                                          'أدخل كلمة المرور الحالية',
-                                          'Enter your current password (up to 256 characters)',
-                                        )
-                                      : null,
-                                ),
-                                const SizedBox(height: 12),
-                                _PasswordField(
-                                  controller: replacement,
-                                  label: label(
-                                    'كلمة المرور الجديدة',
-                                    'New Password',
-                                  ),
-                                  enabled: !busy,
-                                  validator: (value) =>
-                                      value!.runes.length < 12 ||
-                                          value.runes.length > 256
-                                      ? label(
-                                          'استخدم من 12 إلى 256 حرفًا',
-                                          'Use 12–256 characters',
-                                        )
-                                      : null,
-                                ),
-                                const SizedBox(height: 12),
-                                _PasswordField(
-                                  controller: confirmation,
-                                  label: label(
-                                    'تأكيد كلمة المرور الجديدة',
-                                    'Confirm New Password',
-                                  ),
-                                  enabled: !busy,
-                                  validator: (value) =>
-                                      value != replacement.text
-                                      ? label(
-                                          'كلمتا المرور غير متطابقتين',
-                                          'Passwords do not match',
-                                        )
-                                      : null,
-                                ),
-                                const SizedBox(height: 16),
-                                FilledButton(
-                                  onPressed: busy || pickingPhoto
-                                      ? null
-                                      : changePassword,
-                                  child: Text(
-                                    label(
-                                      'تغيير كلمة المرور',
-                                      'Change Password',
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  label(
-                                    'بعد التغيير، يلزم تسجيل الدخول من جديد.',
-                                    'After changing your password, sign in again.',
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (busy || pickingPhoto) const LinearProgressIndicator(),
+                      widget.language,
                     ],
                   ),
                 ),
-              ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (profile != null)
+                          accountForm()
+                        else
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 28),
+                            child: Center(
+                              child: busy
+                                  ? const CircularProgressIndicator()
+                                  : TextButton(
+                                      onPressed: load,
+                                      child: Text(
+                                        label('إعادة المحاولة', 'Retry'),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        const SizedBox(height: 14),
+                        OutlinedButton(
+                          onPressed: enabled
+                              ? () => run(widget.onSignOut)
+                              : null,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: catalogPrimary,
+                            side: const BorderSide(color: catalogPrimary),
+                            minimumSize: const Size(0, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.logout, size: 22),
+                              Expanded(
+                                child: Text(
+                                  label('تسجيل الخروج', 'Sign out'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: ShopFontSize.body,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 22),
+                            ],
+                          ),
+                        ),
+                        if (!enabled && profile != null)
+                          const LinearProgressIndicator(),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-    ),
-  );
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ProfileAvatar extends StatelessWidget {
@@ -400,7 +518,7 @@ class ProfileAvatar extends StatelessWidget {
     super.key,
     required this.photo,
     required this.size,
-    this.iconColor = catalogBurgundy,
+    this.iconColor = catalogPrimary,
   });
 
   final Uint8List? photo;
@@ -410,7 +528,7 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final placeholder = ColoredBox(
-      color: catalogBlush,
+      color: catalogTint,
       child: Icon(Icons.person_outline, color: iconColor, size: size * .58),
     );
     final bytes = photo;
@@ -433,13 +551,13 @@ class ProfileAvatar extends StatelessWidget {
 class _PasswordField extends StatefulWidget {
   const _PasswordField({
     required this.controller,
-    required this.label,
+    required this.decoration,
     required this.enabled,
     required this.validator,
   });
 
   final TextEditingController controller;
-  final String label;
+  final InputDecoration decoration;
   final bool enabled;
   final FormFieldValidator<String> validator;
 
@@ -458,8 +576,7 @@ class _PasswordFieldState extends State<_PasswordField> {
     autocorrect: false,
     enableSuggestions: false,
     validator: widget.validator,
-    decoration: InputDecoration(
-      labelText: widget.label,
+    decoration: widget.decoration.copyWith(
       suffixIcon: IconButton(
         tooltip: hidden
             ? tr(context, 'إظهار كلمة المرور', 'Show password')

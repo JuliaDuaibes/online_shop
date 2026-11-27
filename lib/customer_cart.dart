@@ -6,31 +6,52 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_api.dart';
 import 'products_api.dart';
 
+typedef CartLine = ({int id, String? color, String? size});
+
 class CustomerCart extends ChangeNotifier {
   CustomerCart._(this._preferences, this._key) {
     for (final line in _preferences.getStringList(_key) ?? const <String>[]) {
-      final parts = line.split(':');
-      if (parts.length != 2) continue;
-      final id = int.tryParse(parts.first);
-      final quantity = int.tryParse(parts.last);
-      if (id != null && quantity != null && quantity > 0) {
-        _quantities[id] = quantity;
+      if (line.startsWith('[')) {
+        try {
+          if (jsonDecode(line) case [
+            int id,
+            String? color,
+            String? size,
+            int quantity,
+          ] when id > 0 && quantity > 0) {
+            _quantities[(id: id, color: color, size: size)] = quantity;
+          }
+        } on FormatException {
+          continue;
+        }
+      } else {
+        final parts = line.split(':');
+        if (parts.length != 2) continue;
+        final id = int.tryParse(parts.first);
+        final quantity = int.tryParse(parts.last);
+        if (id != null && quantity != null && quantity > 0) {
+          _quantities[(id: id, color: null, size: null)] = quantity;
+        }
       }
     }
   }
 
   final SharedPreferences _preferences;
   final String _key;
-  final _quantities = <int, int>{};
+  final _quantities = <CartLine, int>{};
 
   static Future<CustomerCart> load(ShopUser user) async => CustomerCart._(
     await SharedPreferences.getInstance(),
     'cart:${ProductsApi.baseUrl}:${user.email}',
   );
 
-  int quantity(int? id) => _quantities[id] ?? 0;
+  int quantity(CartLine line) => _quantities[line] ?? 0;
+  int productQuantity(int? id) => _quantities.entries.fold(
+    0,
+    (sum, entry) => entry.key.id == id ? sum + entry.value : sum,
+  );
   int get itemCount => _quantities.values.fold(0, (sum, count) => sum + count);
-  Map<int, int> get quantities => Map.unmodifiable(_quantities);
+  Map<CartLine, int> get quantities => Map.unmodifiable(_quantities);
   String? get pendingOrder => _preferences.getString('$_key:order');
 
   Future<void> savePendingOrder(String payload) async {
@@ -49,18 +70,23 @@ class CustomerCart extends ChangeNotifier {
   Future<void> completeOrder(String payload) async {
     final items = (jsonDecode(payload) as Map)['items'] as List;
     for (final item in items) {
-      _quantities.remove((item as Map)['product_id']);
+      final row = item as Map;
+      _quantities.remove((
+        id: row['product_id'] as int,
+        color: row['color'] as String?,
+        size: row['size'] as String?,
+      ));
     }
     await _save();
     await clearPendingOrder();
   }
 
-  Future<void> changeQuantity(int id, int quantity) async {
+  Future<void> changeQuantity(CartLine line, int quantity) async {
     if (pendingOrder != null) return;
     if (quantity <= 0) {
-      _quantities.remove(id);
+      _quantities.remove(line);
     } else {
-      _quantities[id] = quantity;
+      _quantities[line] = quantity;
     }
     notifyListeners();
     await _save();
@@ -68,7 +94,13 @@ class CustomerCart extends ChangeNotifier {
 
   Future<void> _save() async {
     final saved = await _preferences.setStringList(_key, [
-      for (final entry in _quantities.entries) '${entry.key}:${entry.value}',
+      for (final entry in _quantities.entries)
+        jsonEncode([
+          entry.key.id,
+          entry.key.color,
+          entry.key.size,
+          entry.value,
+        ]),
     ]);
     if (!saved) throw StateError('Could not save cart');
   }

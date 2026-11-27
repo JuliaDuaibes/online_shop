@@ -12,10 +12,12 @@ class DeliveryLocationPicker extends StatefulWidget {
   const DeliveryLocationPicker({
     super.key,
     required this.languageButton,
+    required this.footer,
     this.initialLocation,
   });
 
   final Widget languageButton;
+  final Widget footer;
   final DeliveryLocation? initialLocation;
 
   @override
@@ -141,6 +143,7 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
     final resolving = _lookup == _LookupState.resolving;
     final address = _selection.label;
     return CheckoutSurface(
+      footer: widget.footer,
       title: tr(context, 'موقع التوصيل', 'Delivery location'),
       language: widget.languageButton,
       body: Column(
@@ -179,7 +182,7 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                             ),
                             fill: catalogSurface,
                             icon: IconButton(
-                              color: catalogBurgundy,
+                              color: catalogPrimary,
                               tooltip: tr(context, 'بحث', 'Search'),
                               onPressed:
                                   !resolving &&
@@ -192,7 +195,7 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                         ),
                         const SizedBox(height: 12),
                         if (_lookup == _LookupState.searching)
-                          const LinearProgressIndicator(color: catalogBurgundy),
+                          const LinearProgressIndicator(color: catalogPrimary),
                         if (_lookup == _LookupState.empty)
                           Text(
                             tr(
@@ -213,7 +216,7 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                           ListTile(
                             leading: const Icon(
                               Icons.search,
-                              color: catalogBurgundy,
+                              color: catalogPrimary,
                             ),
                             title: Text(result.label),
                             onTap: () => _selectResult(result),
@@ -228,12 +231,12 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                               minTileHeight: 64,
                               titleTextStyle: const TextStyle(
                                 color: catalogText,
-                                fontSize: 18,
+                                fontSize: ShopFontSize.body,
                                 fontWeight: FontWeight.w600,
                               ),
                               leading: const Icon(
                                 Icons.location_on_outlined,
-                                color: catalogBurgundy,
+                                color: catalogPrimary,
                               ),
                               title: Text(
                                 resolving
@@ -258,7 +261,7 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                                 ),
                                 icon: const Icon(
                                   Icons.edit_outlined,
-                                  color: catalogBurgundy,
+                                  color: catalogPrimary,
                                 ),
                                 onPressed: () {
                                   _editAddress(_address.text);
@@ -306,15 +309,32 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                                 child: const Icon(
                                   Icons.location_pin,
                                   size: 36,
-                                  color: catalogBurgundy,
+                                  color: catalogPrimary,
                                 ),
                               ),
                           ],
                         ),
-                        SimpleAttributionWidget(
-                          source: const Text('OpenStreetMap contributors'),
-                          onTap: () => launchUrl(
-                            Uri.https('www.openstreetmap.org', '/copyright'),
+                        Align(
+                          alignment: Alignment.bottomRight,
+                          child: Material(
+                            color: catalogSurface,
+                            child: InkWell(
+                              onTap: () => launchUrl(
+                                Uri.https(
+                                  'www.openstreetmap.org',
+                                  '/copyright',
+                                ),
+                              ),
+                              child: const Padding(
+                                padding: EdgeInsets.all(3),
+                                child: Wrap(
+                                  children: [
+                                    Text('flutter_map | © '),
+                                    Text('OpenStreetMap contributors'),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ],

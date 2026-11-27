@@ -43,8 +43,20 @@ in chunks, and existing photos remain available.
 Import [backend/orders.sql](backend/orders.sql) after `auth.sql`. It adds
 publication and sale availability with defaults that preserve existing catalog
 visibility for products in stock. It also creates orders and order items.
-The payment page is a simulation. **Confirm order** saves an unpaid order and
-deducts inventory in the same transaction.
+Reapply `backend/orders.sql` to add fulfillment status and demo Visa support to
+an existing database. Checkout accepts any 16-digit dummy card number for its
+simulation. Card details stay in the browser. The API records a simulated
+payment with the order and inventory deduction in one transaction.
+Customers can view order history and cancel their own new or preparing orders
+from **My orders**. Admins can open **Order
+Management** and move orders through preparation, delivery, and completion.
+Cancelling a new or preparing order restores its inventory once.
+
+Import [backend/product_options.sql](backend/product_options.sql) after `orders.sql`
+before running the API. It adds product galleries, color photos, sizes, and
+order-line selections. All options for a product share its stock quantity.
+Then import [backend/product_localization.sql](backend/product_localization.sql)
+for Arabic and English product descriptions and translated color names in orders.
 
 In a second PowerShell window at the project root, run:
 

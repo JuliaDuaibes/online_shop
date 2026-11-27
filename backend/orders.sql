@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS orders (
     delivery_phone VARCHAR(40) NOT NULL,
     delivery_address VARCHAR(1000) NOT NULL,
     total_minor BIGINT UNSIGNED NOT NULL,
-    payment_status ENUM('unpaid') NOT NULL DEFAULT 'unpaid',
+    payment_status ENUM('unpaid','simulated_paid') NOT NULL DEFAULT 'unpaid',
+    payment_method ENUM('visa_demo') NULL,
+    status ENUM('new','preparing','shipped','delivered','cancelled') NOT NULL DEFAULT 'new',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (customer_id, request_key),
     FOREIGN KEY (customer_id) REFERENCES users(id)
@@ -23,7 +25,18 @@ CREATE TABLE IF NOT EXISTS order_items (
     product_id INT UNSIGNED NOT NULL,
     quantity INT UNSIGNED NOT NULL,
     price_minor INT UNSIGNED NOT NULL,
+    name_ar VARCHAR(255) CHARACTER SET utf8mb4 NULL,
+    name_en VARCHAR(255) CHARACTER SET utf8mb4 NULL,
     PRIMARY KEY (order_id, product_id),
     FOREIGN KEY (order_id) REFERENCES orders(id),
     FOREIGN KEY (product_id) REFERENCES products(id)
 ) ENGINE=InnoDB;
+
+ALTER TABLE orders
+    MODIFY COLUMN payment_status ENUM('unpaid','simulated_paid') NOT NULL DEFAULT 'unpaid',
+    ADD COLUMN IF NOT EXISTS payment_method ENUM('visa_demo') NULL,
+    ADD COLUMN IF NOT EXISTS status ENUM('new','preparing','shipped','delivered','cancelled') NOT NULL DEFAULT 'new';
+
+ALTER TABLE order_items
+    ADD COLUMN IF NOT EXISTS name_ar VARCHAR(255) CHARACTER SET utf8mb4 NULL,
+    ADD COLUMN IF NOT EXISTS name_en VARCHAR(255) CHARACTER SET utf8mb4 NULL;

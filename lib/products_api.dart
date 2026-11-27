@@ -4,6 +4,47 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import 'shop_preview.dart';
+import 'product_options.dart';
+
+enum OrderStatus {
+  newOrder('new'),
+  preparing('preparing'),
+  shipped('shipped'),
+  delivered('delivered'),
+  cancelled('cancelled');
+
+  const OrderStatus(this.code);
+  final String code;
+
+  List<OrderStatus> get next => switch (this) {
+    newOrder => [preparing, cancelled],
+    preparing => [shipped, cancelled],
+    shipped => [delivered],
+    _ => const [],
+  };
+}
+
+typedef OrderReceipt = ({int id, bool demoPaid});
+typedef OrderLine = ({
+  String ar,
+  String en,
+  int quantity,
+  int price,
+  String? color,
+  String? colorAr,
+  String? colorEn,
+  String? size,
+});
+typedef ShopOrder = ({
+  OrderReceipt receipt,
+  OrderStatus status,
+  int total,
+  DateTime createdAt,
+  String name,
+  String phone,
+  String address,
+  List<OrderLine> items,
+});
 
 class ProductsApi {
   const ProductsApi(this.client);
@@ -33,6 +74,7 @@ class ProductsApi {
   Future<PreviewProduct> save(
     PreviewProduct product, {
     int? expectedStock,
+    ProductOptions? options,
   }) async {
     final id = product.id;
     final request =
@@ -47,15 +89,25 @@ class ProductsApi {
             'ar': product.ar,
             'en': product.en,
             'description': product.description,
+            if (product.descriptionAr != null)
+              'description_ar': product.descriptionAr,
+            if (product.descriptionEn != null)
+              'description_en': product.descriptionEn,
             'price_minor': product.price,
             'stock': product.stock,
-            if (expectedStock != null) 'expected_stock': expectedStock,
+            'expected_stock': ?expectedStock,
             'available_for_sale': product.availableForSale,
             'category': product.category,
             if (product.image != null) ...{
               'image_name': product.imageName,
               'image': base64Encode(product.image!),
             },
+            if (options != null)
+              'options': {
+                'gallery': options.gallery.map(encodePhoto).toList(),
+                'colors': options.colors.map(encodeColor).toList(),
+                'sizes': options.sizes,
+              },
           });
     final response = await client.send(request).then(http.Response.fromStream);
     if (response.statusCode != (id == null ? 201 : 200)) {
@@ -75,7 +127,20 @@ class ProductsApi {
     }
   }
 
-  Future<int> placeOrder(String payload) async {
+  Future<void> setAvailability(int id, bool available) async {
+    final response = await client
+        .patch(
+          Uri.parse('$baseUrl/products/$id/availability'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'available_for_sale': available}),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 204) {
+      throw ProductsApiException.fromResponse(response);
+    }
+  }
+
+  Future<OrderReceipt> placeOrder(String payload) async {
     final response = await client
         .post(
           Uri.parse('$baseUrl/orders'),
@@ -86,8 +151,73 @@ class ProductsApi {
     if (response.statusCode != 200) {
       throw ProductsApiException.fromResponse(response);
     }
-    return (jsonDecode(utf8.decode(response.bodyBytes)) as Map)['id'] as int;
+    return decodeReceipt(jsonDecode(utf8.decode(response.bodyBytes)) as Map);
   }
+
+  Future<List<ShopOrder>> orders({required bool admin}) async {
+    final path = admin ? '/admin/orders' : '/orders';
+    final response = await client
+        .get(Uri.parse('$baseUrl$path'))
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw ProductsApiException.fromResponse(response);
+    }
+    final rows = jsonDecode(utf8.decode(response.bodyBytes)) as List;
+    return [
+      for (final row in rows.cast<Map>())
+        (
+          receipt: decodeReceipt(row),
+          status: OrderStatus.values.byName(
+            row['status'] == 'new' ? 'newOrder' : row['status'] as String,
+          ),
+          total: row['total_minor'] as int,
+          createdAt: DateTime.parse(row['created_at'] as String),
+          name: row['delivery_name'] as String,
+          phone: row['delivery_phone'] as String,
+          address: row['delivery_address'] as String,
+          items: [
+            for (final item in (row['items'] as List).cast<Map>())
+              (
+                ar: item['ar'] as String,
+                en: item['en'] as String,
+                quantity: item['quantity'] as int,
+                color: item['color'] as String?,
+                colorAr: item['color_ar'] as String?,
+                colorEn: item['color_en'] as String?,
+                size: item['size'] as String?,
+                price: item['price_minor'] as int,
+              ),
+          ],
+        ),
+    ];
+  }
+
+  Future<void> updateOrder(int id, OrderStatus status) async {
+    final response = await client
+        .patch(
+          Uri.parse('$baseUrl/admin/orders/$id'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'status': status.code}),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 204) {
+      throw ProductsApiException.fromResponse(response);
+    }
+  }
+
+  Future<void> cancelOrder(int id) async {
+    final response = await client
+        .patch(Uri.parse('$baseUrl/orders/$id/cancel'))
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 204) {
+      throw ProductsApiException.fromResponse(response);
+    }
+  }
+
+  static OrderReceipt decodeReceipt(Map row) => (
+    id: row['id'] as int,
+    demoPaid: row['payment_status'] == 'simulated_paid',
+  );
 
   Future<List<Category>> categories() async {
     final response = await client
@@ -120,6 +250,40 @@ class ProductsApi {
   static Category decodeCategory(Map<String, dynamic> row) =>
       Category(row['id'] as String, row['ar'] as String, row['en'] as String);
 
+  static Map<String, String> encodePhoto(ProductPhoto photo) => {
+    'image_name': photo.name,
+    'image': base64Encode(photo.bytes),
+  };
+
+  static Map<String, dynamic> encodeColor(ProductColor color) => {
+    'name': color.name,
+    if (color.ar != null) 'ar': color.ar,
+    if (color.en != null) 'en': color.en,
+    'photo': encodePhoto(color.photo),
+  };
+
+  static ProductPhoto decodePhoto(Map photo) => ProductPhoto(
+    photo['image_name'] as String,
+    base64Decode(photo['image'] as String),
+  );
+
+  static ProductOptions decodeOptions(Map? options) => ProductOptions(
+    gallery: [
+      for (final photo in (options?['gallery'] as List? ?? const []))
+        decodePhoto(photo as Map),
+    ],
+    colors: [
+      for (final color in (options?['colors'] as List? ?? const []).cast<Map>())
+        ProductColor(
+          color['name'] as String,
+          decodePhoto(color['photo'] as Map),
+          ar: color['ar'] as String?,
+          en: color['en'] as String?,
+        ),
+    ],
+    sizes: (options?['sizes'] as List? ?? const []).cast<String>(),
+  );
+
   static PreviewProduct decodeProduct(Map<String, dynamic> row) =>
       PreviewProduct(
         row['ar'] as String,
@@ -129,6 +293,8 @@ class ProductsApi {
         row['stock'] as int,
         row['category'] as String,
         id: row['id'] as int,
+        descriptionAr: row['description_ar'] as String?,
+        descriptionEn: row['description_en'] as String?,
         availableForSale: row['available_for_sale'] as bool? ?? true,
         published: row['published'] as bool? ?? true,
         deleted: row['deleted'] as bool? ?? false,
@@ -136,6 +302,7 @@ class ProductsApi {
         image: row['image'] == null
             ? null
             : base64Decode(row['image'] as String),
+        options: decodeOptions(row['options'] as Map?),
       );
 }
 

@@ -80,21 +80,24 @@ class _SignInPageState extends State<SignInPage> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(10, 34, 10, 13),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: LanguageButton(onPressed: widget.onToggleLanguage),
-                  ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: LanguageButton(onPressed: widget.onToggleLanguage),
+              ),
+            ),
+            const SizedBox(height: 26),
+            ResponsivePair(
+              spacing: 26,
+              first: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .65,
                 ),
-                const SizedBox(height: 26),
-                ClipRRect(
+                child: ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: AspectRatio(
                     aspectRatio: 4 / 3,
@@ -109,13 +112,15 @@ class _SignInPageState extends State<SignInPage> {
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 29, 4, 0),
-                  child: buildForm(context),
-                ),
-              ],
+              ),
+              second: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: buildForm(context),
+              ),
             ),
-          ),
+            const SizedBox(height: 24),
+            const ShopTrustFooter(),
+          ],
         ),
       ),
     ),
@@ -132,8 +137,8 @@ class _SignInPageState extends State<SignInPage> {
             child: Text(
               tr(context, 'أهلًا بعودتك', 'Welcome back'),
               style: const TextStyle(
-                color: catalogBurgundy,
-                fontSize: 37,
+                color: catalogPrimary,
+                fontSize: ShopFontSize.pageTitle,
                 fontWeight: FontWeight.w700,
                 height: 1.15,
               ),
@@ -142,7 +147,10 @@ class _SignInPageState extends State<SignInPage> {
           const SizedBox(height: 6),
           Text(
             tr(context, 'سجّل دخولك إلى المتجر', 'Sign in to the store'),
-            style: const TextStyle(color: catalogMuted, fontSize: 19),
+            style: const TextStyle(
+              color: catalogMuted,
+              fontSize: ShopFontSize.body,
+            ),
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -154,7 +162,10 @@ class _SignInPageState extends State<SignInPage> {
                 ? TextAlign.right
                 : TextAlign.left,
             textInputAction: TextInputAction.next,
-            style: const TextStyle(color: catalogMuted, fontSize: 18),
+            style: const TextStyle(
+              color: catalogMuted,
+              fontSize: ShopFontSize.body,
+            ),
             autofillHints: const [AutofillHints.email],
             decoration: fieldDecoration(
               tr(context, 'البريد الإلكتروني', 'Email'),
@@ -174,7 +185,10 @@ class _SignInPageState extends State<SignInPage> {
             enabled: !busy,
             obscureText: obscurePassword,
             textInputAction: TextInputAction.done,
-            style: const TextStyle(color: catalogMuted, fontSize: 18),
+            style: const TextStyle(
+              color: catalogMuted,
+              fontSize: ShopFontSize.body,
+            ),
             maxLength: 256,
             autofillHints: const [AutofillHints.password],
             decoration: fieldDecoration(
@@ -218,7 +232,7 @@ class _SignInPageState extends State<SignInPage> {
           FilledButton(
             onPressed: busy ? null : submit,
             style: FilledButton.styleFrom(
-              backgroundColor: catalogBurgundy,
+              backgroundColor: catalogPrimary,
               foregroundColor: catalogSurface,
               minimumSize: const Size.fromHeight(51),
               visualDensity: VisualDensity.standard,
@@ -227,7 +241,7 @@ class _SignInPageState extends State<SignInPage> {
                 borderRadius: BorderRadius.circular(14),
               ),
               textStyle: const TextStyle(
-                fontSize: 21,
+                fontSize: ShopFontSize.body,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -268,11 +282,14 @@ class _SignInPageState extends State<SignInPage> {
     return InputDecoration(
       labelText: label,
       floatingLabelBehavior: FloatingLabelBehavior.never,
-      labelStyle: const TextStyle(color: catalogMuted, fontSize: 18),
+      labelStyle: const TextStyle(
+        color: catalogMuted,
+        fontSize: ShopFontSize.body,
+      ),
       prefixIcon: Icon(icon),
-      prefixIconColor: catalogBurgundy,
+      prefixIconColor: catalogPrimary,
       suffixIcon: suffixIcon,
-      suffixIconColor: catalogBurgundy,
+      suffixIconColor: catalogPrimary,
       counterText: counterText,
       filled: false,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
@@ -281,7 +298,7 @@ class _SignInPageState extends State<SignInPage> {
         borderSide: const BorderSide(color: catalogBorder),
       ),
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: catalogBurgundy, width: 1.5),
+        borderSide: const BorderSide(color: catalogPrimary, width: 1.5),
       ),
       errorBorder: border.copyWith(borderSide: BorderSide(color: error)),
       focusedErrorBorder: border.copyWith(

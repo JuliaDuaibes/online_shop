@@ -8,73 +8,75 @@ class CheckoutSurface extends StatelessWidget {
     required this.title,
     required this.language,
     required this.body,
+    required this.footer,
   });
 
   final String title;
   final Widget language;
   final Widget body;
+  final Widget footer;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: Material(
-            borderRadius: BorderRadius.circular(18),
-            clipBehavior: Clip.antiAlias,
-            elevation: 2,
-            color: catalogSurface,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ColoredBox(
-                  color: catalogSurface,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 18,
-                    ),
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            end: MediaQuery.sizeOf(context).width >= 500
-                                ? 56
-                                : 0,
-                          ),
-                          child: const BackButton(color: catalogBurgundy),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Material(
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          elevation: 2,
+          color: catalogPaper,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ColoredBox(
+                color: catalogPaper,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 18,
+                  ),
+                  child: Row(
+                    children: [
+                      Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          end: MediaQuery.sizeOf(context).width >= 500 ? 56 : 0,
                         ),
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Center(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  title,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: catalogText,
-                                    fontSize: 29,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                        child: const BackButton(color: catalogPrimary),
+                      ),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                title,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: catalogText,
+                                  fontSize: ShopFontSize.pageTitle,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
                           ),
                         ),
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: language,
-                        ),
-                      ],
-                    ),
+                      ),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: language,
+                      ),
+                    ],
                   ),
                 ),
-                Expanded(child: body),
-              ],
-            ),
+              ),
+              Expanded(child: body),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: footer,
+              ),
+            ],
           ),
         ),
       ),
@@ -89,7 +91,7 @@ InputDecoration checkoutField(
 }) => InputDecoration(
   labelText: label,
   floatingLabelBehavior: FloatingLabelBehavior.never,
-  labelStyle: const TextStyle(color: catalogText, fontSize: 18),
+  labelStyle: const TextStyle(color: catalogText, fontSize: ShopFontSize.body),
   prefixIcon: icon,
   filled: true,
   fillColor: fill,
@@ -100,14 +102,17 @@ InputDecoration checkoutField(
   ),
   focusedBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(14),
-    borderSide: const BorderSide(color: catalogBurgundy, width: 1.6),
+    borderSide: const BorderSide(color: catalogPrimary, width: 1.6),
   ),
 );
 
 final checkoutActionStyle = FilledButton.styleFrom(
-  backgroundColor: catalogBurgundy,
+  backgroundColor: catalogPrimary,
   foregroundColor: Colors.white,
-  textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+  textStyle: const TextStyle(
+    fontSize: ShopFontSize.body,
+    fontWeight: FontWeight.w800,
+  ),
   minimumSize: const Size.fromHeight(64),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
 );

@@ -8,6 +8,7 @@ import 'auth_api.dart';
 import 'account_settings.dart';
 import 'customer_cart.dart';
 import 'checkout_preview.dart';
+import 'order_history.dart';
 import 'preview_admin.dart';
 import 'preview_ui.dart';
 import 'products_api.dart';
@@ -28,6 +29,11 @@ class StoreApp extends StatefulWidget {
 }
 
 class _StoreAppState extends State<StoreApp> {
+  static const adminOrdersRoute = '/preview/admin-orders';
+  static const adminAccountRoute = '/preview/admin-account';
+  static const customerOrdersRoute = '/preview/orders';
+  static const storePreviewRoute = '/preview/store';
+
   Locale locale = const Locale('ar');
   late final client = widget.productsClient ?? createSessionClient();
   late final productsApi = ProductsApi(client);
@@ -36,6 +42,7 @@ class _StoreAppState extends State<StoreApp> {
   ShopUser? user;
   final profilePhoto = ValueNotifier<Uint8List?>(null);
   CustomerCart? customerCart;
+  int adminCatalogRevision = 0;
   bool useHomeRoute = false;
   bool restoring = true;
   bool restoreFailed = false;
@@ -62,7 +69,9 @@ class _StoreAppState extends State<StoreApp> {
   }
 
   Future<void> setSession(ShopUser? account, {bool goHome = false}) async {
-    final cart = account == null ? null : await CustomerCart.load(account);
+    final cart = account == null || account.isAdmin
+        ? null
+        : await CustomerCart.load(account);
     if (!mounted) return;
     profilePhoto.value = account?.photo;
     setState(() {
@@ -113,42 +122,93 @@ class _StoreAppState extends State<StoreApp> {
 
   Widget get language => LanguageButton(onPressed: toggleLanguage);
 
-  Widget accountAvatar({bool admin = false}) => ValueListenableBuilder(
-    valueListenable: profilePhoto,
-    builder: (context, photo, _) => IconButton(
-      tooltip: tr(context, 'إعدادات الحساب', 'Account Settings'),
-      icon: ProfileAvatar(
-        photo: photo,
-        size: admin ? 46 : 36,
-        iconColor: admin ? const Color(0xff161212) : catalogBurgundy,
-      ),
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => AccountSettings(
-            api: authApi,
-            language: language,
-            onPhotoChanged: (photo) => profilePhoto.value = photo,
-            onSessionEnded: () => setSession(null, goHome: true),
-            onSignOut: admin ? () => signOut(context) : null,
+  Future<ShopTab?> openAccount(BuildContext context) =>
+      Navigator.of(context).push<ShopTab>(
+        MaterialPageRoute<ShopTab>(
+          builder: (pageContext) => accountPage(
+            pageContext,
+            (enabled) => CustomerShopFooter(
+              selected: ShopTab.account,
+              cartCount: customerCart?.itemCount ?? 0,
+              onSelected: enabled
+                  ? (tab) => Navigator.pop(pageContext, tab)
+                  : null,
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 
-  Widget get accountActions => Builder(
-    builder: (context) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        language,
-        IconButton(
-          tooltip: tr(context, 'تسجيل الخروج', 'Sign out'),
-          onPressed: () => signOut(context),
-          icon: const Icon(Icons.logout, color: catalogBurgundy, size: 22),
+  Widget accountPage(BuildContext context, Widget Function(bool) buildFooter) =>
+      AccountSettings(
+        api: authApi,
+        language: language,
+        onPhotoChanged: (photo) => profilePhoto.value = photo,
+        onSessionEnded: () => setSession(null, goHome: true),
+        onSignOut: () => signOut(context),
+        buildFooter: buildFooter,
+      );
+
+  void goToAdminTab(AdminTab tab) {
+    final navigator = navigatorKey.currentState!;
+    navigator.popUntil((route) => route.isFirst);
+    switch (tab) {
+      case AdminTab.products:
+        break;
+      case AdminTab.orders:
+        navigator.pushNamed(adminOrdersRoute);
+      case AdminTab.preview:
+        navigator.pushNamed(storePreviewRoute);
+      case AdminTab.account:
+        navigator.pushNamed(adminAccountRoute);
+    }
+  }
+
+  Widget adminFooter(AdminTab? selected, {bool enabled = true}) =>
+      AdminProductFooter(
+        selected: selected,
+        onSelected: enabled ? goToAdminTab : null,
+      );
+
+  Future<void> goToCustomerTab(ShopTab tab) async {
+    final navigator = navigatorKey.currentState!;
+    if (tab == ShopTab.account) {
+      final selected = await openAccount(navigator.context);
+      if (mounted && selected != null) await goToCustomerTab(selected);
+      return;
+    }
+    final route = switch (tab) {
+      ShopTab.store || ShopTab.account => '/',
+      ShopTab.cart => '/preview/cart',
+      ShopTab.orders => customerOrdersRoute,
+    };
+    navigator.pushNamedAndRemoveUntil(route, (_) => false);
+  }
+
+  Widget checkoutFooter(bool enabled) {
+    final cart = customerCart!;
+    return ListenableBuilder(
+      listenable: cart,
+      builder: (context, _) => CustomerShopFooter(
+        selected: null,
+        cartCount: cart.itemCount,
+        onSelected: enabled ? goToCustomerTab : null,
+      ),
+    );
+  }
+
+  Widget accountAvatar(VoidCallback onPressed, {bool admin = false}) =>
+      ValueListenableBuilder(
+        valueListenable: profilePhoto,
+        builder: (context, photo, _) => IconButton(
+          tooltip: tr(context, 'إعدادات الحساب', 'Account Settings'),
+          icon: ProfileAvatar(
+            photo: photo,
+            size: admin ? 46 : 36,
+            iconColor: admin ? const Color(0xff161212) : catalogPrimary,
+          ),
+          onPressed: onPressed,
         ),
-      ],
-    ),
-  );
+      );
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -160,33 +220,35 @@ class _StoreAppState extends State<StoreApp> {
     supportedLocales: const [Locale('ar'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: catalogBurgundy).copyWith(
-        primary: catalogBurgundy,
+      colorScheme: ColorScheme.fromSeed(seedColor: catalogPrimary).copyWith(
+        primary: catalogPrimary,
         onPrimary: catalogSurface,
-        primaryContainer: catalogBlush,
-        onPrimaryContainer: catalogBurgundy,
-        secondaryContainer: catalogBlush,
-        onSecondaryContainer: catalogBurgundy,
+        primaryContainer: catalogTint,
+        onPrimaryContainer: catalogPrimary,
+        secondaryContainer: catalogTint,
+        onSecondaryContainer: catalogPrimary,
         surface: catalogSurface,
         surfaceContainerLow: catalogSurface,
         surfaceContainer: catalogSurface,
-        surfaceContainerHighest: catalogBeige,
+        surfaceContainerHighest: catalogNeutral,
         onSurface: catalogText,
         onSurfaceVariant: catalogMuted,
         outline: catalogMuted,
         outlineVariant: catalogBorder,
       ),
-      fontFamily: locale.languageCode == 'ar' ? 'Tajawal' : 'DM Sans',
-      scaffoldBackgroundColor: catalogSurface,
-      iconTheme: const IconThemeData(color: catalogBurgundy),
+      fontFamily: locale.languageCode == 'ar' ? 'Cairo' : 'Inter',
+      fontFamilyFallback: const ['Cairo', 'Inter'],
+      textTheme: shopTextTheme,
+      scaffoldBackgroundColor: catalogPaper,
+      iconTheme: const IconThemeData(color: catalogPrimary),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: catalogBurgundy),
+        style: IconButton.styleFrom(foregroundColor: catalogPrimary),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: catalogSurface,
+        backgroundColor: catalogPaper,
         surfaceTintColor: Colors.transparent,
         foregroundColor: catalogText,
-        iconTheme: IconThemeData(color: catalogBurgundy),
+        iconTheme: IconThemeData(color: catalogPrimary),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -194,9 +256,9 @@ class _StoreAppState extends State<StoreApp> {
         ),
       ),
       textSelectionTheme: const TextSelectionThemeData(
-        cursorColor: catalogBurgundy,
-        selectionColor: catalogBlush,
-        selectionHandleColor: catalogBurgundy,
+        cursorColor: catalogPrimary,
+        selectionColor: catalogTint,
+        selectionHandleColor: catalogPrimary,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         modalBackgroundColor: catalogSurface,
@@ -205,19 +267,31 @@ class _StoreAppState extends State<StoreApp> {
       dialogTheme: const DialogThemeData(
         backgroundColor: catalogSurface,
         surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          color: catalogText,
+          fontSize: ShopFontSize.sectionTitle,
+          fontWeight: FontWeight.bold,
+        ),
+        contentTextStyle: TextStyle(
+          color: catalogText,
+          fontSize: ShopFontSize.body,
+        ),
       ),
       snackBarTheme: const SnackBarThemeData(
-        backgroundColor: catalogBurgundy,
-        contentTextStyle: TextStyle(color: catalogSurface),
-        actionTextColor: catalogBlush,
+        backgroundColor: catalogPrimary,
+        contentTextStyle: TextStyle(
+          color: catalogSurface,
+          fontSize: ShopFontSize.body,
+        ),
+        actionTextColor: catalogTint,
         closeIconColor: catalogSurface,
       ),
       inputDecorationTheme: InputDecorationTheme(
         hintStyle: const TextStyle(color: catalogMuted),
         filled: true,
         fillColor: catalogSurface,
-        prefixIconColor: catalogBurgundy,
-        suffixIconColor: catalogBurgundy,
+        prefixIconColor: catalogPrimary,
+        suffixIconColor: catalogPrimary,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(24),
           borderSide: const BorderSide(color: catalogBorder),
@@ -231,25 +305,32 @@ class _StoreAppState extends State<StoreApp> {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 50),
-          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          textStyle: const TextStyle(
+            fontSize: ShopFontSize.body,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          textStyle: const TextStyle(
+            fontSize: ShopFontSize.body,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     ),
     home: Builder(builder: (context) => openPage(context, '/')),
     routes: {
       for (final route in [
-        '/preview/store',
+        storePreviewRoute,
         '/preview/cart',
-        '/preview/product-details',
         '/preview/product-management',
+        adminOrdersRoute,
+        adminAccountRoute,
+        customerOrdersRoute,
         CheckoutPreview.route,
         CheckoutPreview.shopRoute,
-        PaymentPreview.route,
       ])
         route: (context) => openPage(context, route),
     },
@@ -263,6 +344,7 @@ class _StoreAppState extends State<StoreApp> {
       return ShopPage(
         title: tr(context, 'المتجر', 'Store'),
         language: language,
+        footer: const ShopTrustFooter(),
         body: Center(
           child: TextButton(
             onPressed: () {
@@ -291,13 +373,34 @@ class _StoreAppState extends State<StoreApp> {
         onAuthenticated: (account) => setSession(account, goHome: true),
       );
     }
-    if (account.isAdmin &&
-        (route == '/' || route == '/preview/product-management')) {
-      return _ProductsPage(
-        language: LanguageButton(onPressed: toggleLanguage, compact: true),
-        profileAvatar: accountAvatar(admin: true),
-        api: productsApi,
-      );
+    if (account.isAdmin && route != storePreviewRoute) {
+      return switch (route) {
+        adminOrdersRoute => ShopPage(
+          title: tr(context, 'إدارة الطلبات', 'Order Management'),
+          language: language,
+          footer: adminFooter(AdminTab.orders),
+          body: OrderHistory(
+            api: productsApi,
+            admin: true,
+            onChanged: () => setState(() => adminCatalogRevision++),
+          ),
+        ),
+        adminAccountRoute => accountPage(
+          context,
+          (enabled) => adminFooter(AdminTab.account, enabled: enabled),
+        ),
+        _ => _ProductsPage(
+          key: ValueKey(adminCatalogRevision),
+          language: language,
+          profileAvatar: accountAvatar(
+            () => goToAdminTab(AdminTab.account),
+            admin: true,
+          ),
+          footer: adminFooter(AdminTab.products),
+          buildEditorFooter: (enabled) => adminFooter(null, enabled: enabled),
+          api: productsApi,
+        ),
+      };
     }
 
     final arguments = ModalRoute.of(context)?.settings.arguments;
@@ -307,21 +410,25 @@ class _StoreAppState extends State<StoreApp> {
         draft: arguments is CheckoutDraft ? arguments : null,
         cart: customerCart!,
         api: productsApi,
-      ),
-      PaymentPreview.route => PaymentPreview(
-        language: accountActions,
-        total: arguments as int? ?? 0,
+        buildFooter: checkoutFooter,
+        onViewOrders: () => goToCustomerTab(ShopTab.orders),
       ),
       _ => ShopPreview(
-        customerCart: customerCart!,
-        language: accountActions,
-        profileAvatar: accountAvatar(),
+        customerCart: customerCart,
+        language: language,
+        profileAvatar: (onPressed) => accountAvatar(onPressed),
+        api: productsApi,
+        onAccount: () => openAccount(context),
         loadProducts: productsApi.list,
         loadCategories: productsApi.categories,
-        back: route == '/preview/store' || route == '/preview/product-details',
-        startInCart: route == '/preview/cart',
-        addedProduct: route == '/preview/cart'
-            ? arguments as PreviewProduct?
+        back: route == storePreviewRoute,
+        initialTab: switch (route) {
+          '/preview/cart' => ShopTab.cart,
+          customerOrdersRoute => ShopTab.orders,
+          _ => ShopTab.store,
+        },
+        buildPreviewFooter: account.isAdmin
+            ? (details) => adminFooter(details ? null : AdminTab.preview)
             : null,
       ),
     };
@@ -330,13 +437,17 @@ class _StoreAppState extends State<StoreApp> {
 
 class _ProductsPage extends StatefulWidget {
   const _ProductsPage({
+    super.key,
     required this.language,
     required this.profileAvatar,
+    required this.footer,
+    required this.buildEditorFooter,
     required this.api,
   });
 
   final Widget language;
-  final Widget profileAvatar;
+  final Widget profileAvatar, footer;
+  final Widget Function(bool enabled) buildEditorFooter;
   final ProductsApi api;
 
   @override
@@ -356,12 +467,15 @@ class _ProductsPageState extends State<_ProductsPage> {
           profileAvatar: widget.profileAvatar,
           products: snapshot.data!,
           api: widget.api,
+          footer: widget.footer,
+          buildEditorFooter: widget.buildEditorFooter,
         );
       }
       return AdminProductPage(
         title: tr(context, 'إدارة المنتجات', 'Product Management'),
         language: widget.language,
-        management: true,
+        leading: widget.profileAvatar,
+        footer: widget.footer,
         body: Center(
           child: snapshot.hasError
               ? Column(

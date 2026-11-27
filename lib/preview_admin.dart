@@ -1,26 +1,29 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import 'preview_ui.dart';
+import 'product_options.dart';
 import 'products_api.dart';
 import 'shop_preview.dart';
-import 'store_data.dart' show latinDigits, parsePrice;
+import 'price_input.dart';
 
-const _cream = Color(0xfffaf5ef);
-const _panel = Color(0xfffffbf7);
 const _ink = Color(0xff161212);
 const _border = Color(0xffb9aba0);
 const _stockBackground = Color(0xfff4ebe1);
 
 ButtonStyle _adminButtonStyle({Size minimumSize = const Size(0, 48)}) =>
     FilledButton.styleFrom(
-      backgroundColor: catalogBurgundy,
+      backgroundColor: catalogPrimary,
       foregroundColor: Colors.white,
       minimumSize: minimumSize,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+      textStyle: const TextStyle(
+        fontSize: ShopFontSize.body,
+        fontWeight: FontWeight.w700,
+      ),
     );
 
 class AdminProductPage extends StatelessWidget {
@@ -29,67 +32,52 @@ class AdminProductPage extends StatelessWidget {
     required this.title,
     required this.language,
     required this.body,
-    this.management = false,
+    this.leading,
+    this.footer,
   });
 
   final String title;
   final Widget language, body;
-  final bool management;
+  final Widget? leading, footer;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: _cream,
     body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 540),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                child: Row(
-                  children: [
-                    BackButton(
-                      color: _ink,
-                      onPressed: management
-                          ? () {
-                              final navigator = Navigator.of(context);
-                              if (navigator.canPop()) {
-                                navigator.maybePop();
-                              } else {
-                                navigator.pushNamed('/preview/store');
-                              }
-                            }
-                          : null,
-                    ),
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: FittedBox(
-                          alignment: AlignmentDirectional.centerStart,
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              color: _ink,
-                              fontSize: 27,
-                              height: 1.12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+            child: Row(
+              children: [
+                leading ?? const BackButton(color: _ink),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: FittedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          color: _ink,
+                          fontSize: ShopFontSize.pageTitle,
+                          height: 1.12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    language,
-                  ],
+                  ),
                 ),
-              ),
-              Expanded(child: body),
-            ],
+                const SizedBox(width: 8),
+                language,
+              ],
+            ),
           ),
-        ),
+          Expanded(child: body),
+          ?footer,
+        ],
       ),
     ),
   );
@@ -102,11 +90,15 @@ class PreviewAdmin extends StatefulWidget {
     required this.profileAvatar,
     required this.products,
     required this.api,
+    required this.footer,
+    required this.buildEditorFooter,
   });
   final Widget language;
   final Widget profileAvatar;
   final List<PreviewProduct> products;
   final ProductsApi api;
+  final Widget footer;
+  final Widget Function(bool enabled) buildEditorFooter;
 
   @override
   State<PreviewAdmin> createState() => _PreviewAdminState();
@@ -114,7 +106,15 @@ class PreviewAdmin extends StatefulWidget {
 
 class _PreviewAdminState extends State<PreviewAdmin> {
   final deleting = <int>{};
+  final updating = <int>{};
+  final search = TextEditingController();
   List<PreviewProduct> get products => widget.products;
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
 
   Future<void> edit([PreviewProduct? current]) async {
     final product = await Navigator.push<PreviewProduct>(
@@ -124,6 +124,7 @@ class _PreviewAdminState extends State<PreviewAdmin> {
           language: widget.language,
           api: widget.api,
           product: current,
+          buildFooter: widget.buildEditorFooter,
         ),
       ),
     );
@@ -179,169 +180,306 @@ class _PreviewAdminState extends State<PreviewAdmin> {
     }
   }
 
-  Widget badge(String label, Color background, Color color) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(8),
+  Future<void> changeAvailability(
+    PreviewProduct product,
+    bool available,
+  ) async {
+    final id = product.id!;
+    setState(() => updating.add(id));
+    try {
+      await widget.api.setAvailability(id, available);
+      if (!mounted) return;
+      final index = products.indexWhere((item) => item.id == id);
+      if (index != -1) {
+        setState(
+          () => products[index] = products[index].withAvailability(available),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                context,
+                'تعذّر تحديث حالة البيع',
+                'Could not update sale availability',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => updating.remove(id));
+    }
+  }
+
+  Widget productMenu(PreviewProduct product) => PopupMenuButton<bool>(
+    tooltip: tr(context, 'خيارات المنتج', 'Product options'),
+    icon: const Icon(Icons.more_vert, color: catalogPrimary),
+    padding: EdgeInsets.zero,
+    style: IconButton.styleFrom(
+      backgroundColor: _stockBackground,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
-    child: Text(
-      label,
-      style: TextStyle(color: color, fontWeight: FontWeight.w700, height: 1.1),
-    ),
+    enabled: !deleting.contains(product.id) && !updating.contains(product.id),
+    onSelected: (remove) => remove ? delete(product) : edit(product),
+    itemBuilder: (context) => [
+      PopupMenuItem(value: false, child: Text(tr(context, 'تعديل', 'Edit'))),
+      PopupMenuItem(value: true, child: Text(tr(context, 'حذف', 'Delete'))),
+    ],
   );
 
   Widget productCard(PreviewProduct product) {
     final available = product.published && product.availableForSale;
+    final status = !product.published
+        ? tr(context, 'غير منشور', 'Unpublished')
+        : available
+        ? tr(context, 'متوفر للبيع', 'Available for sale')
+        : tr(context, 'غير متوفر للبيع', 'Unavailable for sale');
     return Card.outlined(
       key: ValueKey(product.id),
       margin: EdgeInsets.zero,
-      color: _panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: catalogBorder),
-      ),
+      color: catalogSurface,
+      shape: catalogShape(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 22),
+        padding: const EdgeInsets.all(12),
         child: LayoutBuilder(
-          builder: (context, constraints) => ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 143),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: constraints.maxWidth * .32,
-                  child: AspectRatio(
-                    aspectRatio: .82,
-                    child: CatalogPhoto(bytes: product.image, radius: 10),
-                  ),
+          builder: (context, constraints) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: (constraints.maxWidth * .31).clamp(0.0, 200.0),
+                child: AspectRatio(
+                  aspectRatio: .8,
+                  child: CatalogPhoto(bytes: product.coverImage, radius: 12),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        product.name(context),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _ink,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 20,
-                          height: 1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '₪ ${priceLabel(product.price).substring(1)}',
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          color: _ink,
-                          fontSize: 17,
-                          height: 1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 13),
-                      badge(
-                        tr(
-                          context,
-                          'المخزون   ${product.stock}',
-                          'Stock   ${product.stock}',
-                        ),
-                        _stockBackground,
-                        _ink,
-                      ),
-                      const SizedBox(height: 10),
-                      badge(
-                        !product.published
-                            ? tr(context, 'غير منشور', 'Unpublished')
-                            : available
-                            ? tr(context, 'متوفر للبيع', 'Available for sale')
-                            : tr(
-                                context,
-                                'غير متوفر للبيع',
-                                'Unavailable for sale',
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                product.name(context),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: _ink,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: ShopFontSize.body,
+                                  height: 1.15,
+                                ),
                               ),
-                        available
-                            ? const Color(0xffdce7d6)
-                            : const Color(0xfff4dede),
-                        available ? const Color(0xff153e27) : catalogBurgundy,
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuButton<bool>(
-                  tooltip: tr(context, 'خيارات المنتج', 'Product options'),
-                  icon: const Icon(Icons.more_horiz, color: _ink),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 120),
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(40, 40),
-                    padding: EdgeInsets.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  enabled: !deleting.contains(product.id),
-                  onSelected: (remove) =>
-                      remove ? delete(product) : edit(product),
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: false,
-                      child: Text(tr(context, 'تعديل', 'Edit')),
+                              const SizedBox(height: 5),
+                              Text(
+                                priceLabel(product.price),
+                                textDirection: TextDirection.ltr,
+                                style: catalogPriceStyle,
+                              ),
+                            ],
+                          ),
+                        ),
+                        productMenu(product),
+                      ],
                     ),
-                    PopupMenuItem(
-                      value: true,
-                      child: Text(tr(context, 'حذف', 'Delete')),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.inventory_2_outlined,
+                          size: 19,
+                          color: catalogMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            tr(
+                              context,
+                              'المخزون ${product.stock}',
+                              'Stock ${product.stock}',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 16, color: catalogBorder),
+                    Row(
+                      children: [
+                        Expanded(child: Text(status)),
+                        Semantics(
+                          label: status,
+                          child: Switch(
+                            value: available,
+                            activeTrackColor: catalogPrimary,
+                            activeThumbColor: catalogSurface,
+                            onChanged:
+                                product.id == null ||
+                                    !product.published ||
+                                    updating.contains(product.id) ||
+                                    deleting.contains(product.id)
+                                ? null
+                                : (value) => changeAvailability(product, value),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
+  Widget toolbar() {
+    final searchField = TextField(
+      controller: search,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        hintText: tr(context, 'ابحث عن منتج…', 'Search products'),
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: tr(context, 'مسح البحث', 'Clear search'),
+                onPressed: () => setState(search.clear),
+                icon: const Icon(Icons.close),
+              ),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 13,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _border),
+        ),
+      ),
+    );
+    final add = FilledButton.icon(
+      onPressed: () => edit(),
+      icon: const Icon(Icons.add, size: 23),
+      label: Text(tr(context, 'إضافة منتج', 'Add Product')),
+      style: _adminButtonStyle(),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 340 ||
+            MediaQuery.textScalerOf(context).scale(16) > 22) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [searchField, const SizedBox(height: 8), add],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: searchField),
+            const SizedBox(width: 10),
+            add,
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final active = products.where((product) => !product.deleted).toList();
+    final query = catalogSearchTerms(search.text);
+    final active = products
+        .where((product) => !product.deleted && product.matchesSearch(query))
+        .toList();
     return AdminProductPage(
       title: tr(context, 'إدارة المنتجات', 'Product Management'),
       language: widget.language,
-      management: true,
+      leading: widget.profileAvatar,
+      footer: widget.footer,
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 15, 12, 0),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  widget.profileAvatar,
-                  FilledButton.icon(
-                    onPressed: () => edit(),
-                    icon: const Icon(Icons.add, size: 23),
-                    label: Text(tr(context, 'إضافة منتج', 'Add Product')),
-                    style: _adminButtonStyle(minimumSize: const Size(172, 50)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 27),
+            toolbar(),
+            const SizedBox(height: 18),
             Expanded(
               child: active.isEmpty
-                  ? Center(
-                      child: Text(
-                        tr(context, 'لا توجد منتجات بعد', 'No products yet'),
+                  ? CenteredContent(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            query.isEmpty
+                                ? tr(
+                                    context,
+                                    'لا توجد منتجات بعد',
+                                    'No products yet',
+                                  )
+                                : tr(
+                                    context,
+                                    'لا توجد نتائج مطابقة',
+                                    'No matching products',
+                                  ),
+                          ),
+                          if (query.isNotEmpty)
+                            TextButton(
+                              onPressed: () {
+                                FocusScope.of(context).unfocus();
+                                setState(search.clear);
+                              },
+                              child: Text(
+                                tr(
+                                  context,
+                                  'عرض كل المنتجات',
+                                  'Show all products',
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      itemCount: active.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 16),
-                      itemBuilder: (_, index) => productCard(active[index]),
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final columns = (constraints.maxWidth / 480)
+                            .floor()
+                            .clamp(1, 4);
+                        return ListView.separated(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          itemCount: (active.length / columns).ceil(),
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 14),
+                          itemBuilder: (_, row) => Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (
+                                var column = 0;
+                                column < columns;
+                                column++
+                              ) ...[
+                                if (column > 0) const SizedBox(width: 14),
+                                Expanded(
+                                  child: row * columns + column < active.length
+                                      ? productCard(
+                                          active[row * columns + column],
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
                     ),
             ),
           ],
@@ -351,26 +489,115 @@ class _PreviewAdminState extends State<PreviewAdmin> {
   }
 }
 
+enum AdminTab { products, orders, preview, account }
+
+class AdminProductFooter extends StatelessWidget {
+  const AdminProductFooter({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final AdminTab? selected;
+  final ValueChanged<AdminTab>? onSelected;
+
+  VoidCallback? action(AdminTab tab) {
+    final select = onSelected;
+    return select == null || selected == tab ? null : () => select(tab);
+  }
+
+  @override
+  Widget build(BuildContext context) => ShopFooter(
+    children: [
+      ShopFooterDestination(
+        label: tr(context, 'المنتجات', 'Products'),
+        icon: const Icon(Icons.inventory_2_outlined),
+        onPressed: action(AdminTab.products),
+        selected: selected == AdminTab.products,
+      ),
+      ShopFooterDestination(
+        label: tr(context, 'الطلبات', 'Orders'),
+        tooltip: tr(context, 'إدارة الطلبات', 'Order Management'),
+        icon: const Icon(Icons.receipt_long_outlined),
+        onPressed: action(AdminTab.orders),
+        selected: selected == AdminTab.orders,
+      ),
+      ShopFooterDestination(
+        label: tr(context, 'المعاينة', 'Preview'),
+        tooltip: tr(context, 'معاينة المتجر', 'Store preview'),
+        icon: const Icon(Icons.storefront_outlined),
+        onPressed: action(AdminTab.preview),
+        selected: selected == AdminTab.preview,
+      ),
+      ShopFooterDestination(
+        label: tr(context, 'حسابي', 'Account'),
+        icon: const Icon(Icons.person_outline),
+        onPressed: action(AdminTab.account),
+        selected: selected == AdminTab.account,
+      ),
+    ],
+  );
+}
+
 class _ProductEditor extends StatefulWidget {
   const _ProductEditor({
     required this.language,
     required this.api,
+    required this.buildFooter,
     this.product,
   });
   final Widget language;
   final ProductsApi api;
+  final Widget Function(bool enabled) buildFooter;
   final PreviewProduct? product;
 
   @override
   State<_ProductEditor> createState() => _ProductEditorState();
 }
 
+final _arabicText = RegExp(r'[\u0600-\u06ff]');
+
+class _ColorDraft {
+  _ColorDraft() : id = _newColorId(), isNew = true, ar = '', en = '';
+
+  _ColorDraft.existing(ProductColor color)
+    : id = color.name,
+      isNew = false,
+      ar =
+          color.ar ??
+          (color.en == null && _arabicText.hasMatch(color.name)
+              ? color.name
+              : ''),
+      en =
+          color.en ??
+          (color.ar == null && !_arabicText.hasMatch(color.name)
+              ? color.name
+              : ''),
+      photo = color.photo;
+
+  final String id;
+  final bool isNew;
+  String ar, en;
+  ProductPhoto? photo;
+
+  static String _newColorId() {
+    final random = Random.secure();
+    return List.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+  }
+}
+
 class _ProductEditorState extends State<_ProductEditor> {
   final form = GlobalKey<FormState>();
   late final ar = TextEditingController(text: widget.product?.ar);
   late final en = TextEditingController(text: widget.product?.en);
-  late final description = TextEditingController(
-    text: widget.product?.description,
+  late final descriptionAr = TextEditingController(
+    text: initialDescription(arabic: true),
+  );
+  late final descriptionEn = TextEditingController(
+    text: initialDescription(arabic: false),
   );
   late final price = TextEditingController(
     text: widget.product == null
@@ -384,11 +611,31 @@ class _ProductEditorState extends State<_ProductEditor> {
   late bool availableForSale = widget.product?.availableForSale ?? true;
   late Future<List<Category>> categories = widget.api.categories();
   final addedCategories = <Category>[];
+  final sizeName = TextEditingController();
+  late final gallery = [...?widget.product?.options.gallery];
+  late final colorRows = [
+    for (final color
+        in widget.product?.options.colors ?? const <ProductColor>[])
+      _ColorDraft.existing(color),
+  ];
+  late final sizes = [...?widget.product?.options.sizes];
+  bool optionsChanged = false;
   String? replacementName;
   Uint8List? replacement;
   Uint8List? get image => replacement ?? widget.product?.image;
   bool pickingImage = false;
   bool saving = false;
+
+  String? initialDescription({required bool arabic}) {
+    final product = widget.product;
+    if (product == null) return null;
+    if (product.descriptionAr != null || product.descriptionEn != null) {
+      return arabic ? product.descriptionAr : product.descriptionEn;
+    }
+    return _arabicText.hasMatch(product.description) == arabic
+        ? product.description
+        : null;
+  }
 
   Future<void> save() async {
     if (saving || pickingImage) return;
@@ -405,22 +652,72 @@ class _ProductEditorState extends State<_ProductEditor> {
       }
       return;
     }
+    final colors = <ProductColor>[];
+    final arabicNames = <String>{};
+    final englishNames = <String>{};
+    for (final row in colorRows) {
+      final ar = row.ar.trim();
+      final en = row.en.trim();
+      final photo = row.photo;
+      if (photo == null ||
+          (row.isNew && (ar.isEmpty || en.isEmpty)) ||
+          (ar.isEmpty && en.isEmpty) ||
+          (ar.isNotEmpty && !arabicNames.add(ar.toLowerCase())) ||
+          (en.isNotEmpty && !englishNames.add(en.toLowerCase()))) {
+        showError(
+          tr(
+            context,
+            'أدخل اسمًا فريدًا بالعربي والإنجليزي وصورة لكل لون جديد.',
+            'Enter a unique Arabic and English name and a photo for each new color.',
+          ),
+        );
+        return;
+      }
+      colors.add(
+        ProductColor(
+          row.id,
+          photo,
+          ar: ar.isEmpty ? null : ar,
+          en: en.isEmpty ? null : en,
+        ),
+      );
+    }
+    if (sizeName.text.trim().isNotEmpty && !addSizes()) return;
+    final optionPhotos = [...gallery, for (final color in colors) color.photo];
+    if (optionPhotos.fold(0, (sum, photo) => sum + photo.bytes.length) >
+        20 * 1024 * 1024) {
+      showError(
+        tr(
+          context,
+          'مجموع صور المنتج يجب ألا يتجاوز 20 ميغابايت.',
+          'The product photos must total at most 20 MB.',
+        ),
+      );
+      return;
+    }
     setState(() => saving = true);
+    final arabicDescription = descriptionAr.text.trim();
+    final englishDescription = descriptionEn.text.trim();
     try {
       final product = await widget.api.save(
         PreviewProduct(
           ar.text.trim(),
           en.text.trim(),
-          description.text.trim(),
+          arabicDescription.isEmpty ? englishDescription : arabicDescription,
           parsePrice(price.text)!,
           stockValue(stock.text)!,
           category!,
           id: widget.product?.id,
+          descriptionAr: arabicDescription,
+          descriptionEn: englishDescription,
           availableForSale: availableForSale,
           imageName: replacementName,
           image: replacement,
         ),
         expectedStock: widget.product?.stock,
+        options: optionsChanged
+            ? ProductOptions(gallery: gallery, colors: colors, sizes: sizes)
+            : null,
       );
       if (mounted) Navigator.pop(context, product);
     } catch (error) {
@@ -435,8 +732,9 @@ class _ProductEditorState extends State<_ProductEditor> {
   }
 
   void showError(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> addCategory() async {
@@ -456,7 +754,15 @@ class _ProductEditorState extends State<_ProductEditor> {
 
   @override
   void dispose() {
-    for (final controller in [ar, en, description, price, stock]) {
+    for (final controller in [
+      ar,
+      en,
+      descriptionAr,
+      descriptionEn,
+      price,
+      stock,
+      sizeName,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -489,6 +795,106 @@ class _ProductEditorState extends State<_ProductEditor> {
     }
   }
 
+  void editOptions(VoidCallback update) => setState(() {
+    optionsChanged = true;
+    update();
+  });
+
+  Future<List<ProductPhoto>> pickOptionPhotos({int limit = 1}) async {
+    if (pickingImage) return [];
+    setState(() => pickingImage = true);
+    const group = XTypeGroup(
+      label: 'Images',
+      extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'],
+      mimeTypes: [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/gif',
+        'image/bmp',
+      ],
+    );
+    try {
+      final List<XFile> files;
+      if (limit == 1) {
+        final file = await openFile(acceptedTypeGroups: [group]);
+        files = [?file];
+      } else {
+        files = await openFiles(acceptedTypeGroups: [group]);
+      }
+      if (!mounted || files.isEmpty) return [];
+      if (files.length > limit) {
+        showError(
+          tr(
+            context,
+            'يمكنك اختيار $limit صور.',
+            'Choose up to $limit photos.',
+          ),
+        );
+        return [];
+      }
+      final photos = <ProductPhoto>[];
+      for (final file in files) {
+        final length = await file.length();
+        if (length == 0 || length > 5 * 1024 * 1024 || file.name.length > 255) {
+          throw const FormatException('Invalid photo');
+        }
+        photos.add(ProductPhoto(file.name, await file.readAsBytes()));
+      }
+      return photos;
+    } catch (_) {
+      if (mounted) {
+        showError(
+          tr(
+            context,
+            'اختر صورًا غير فارغة، حتى 5 ميغابايت للصورة.',
+            'Choose non-empty images up to 5 MB each.',
+          ),
+        );
+      }
+      return [];
+    } finally {
+      if (mounted) setState(() => pickingImage = false);
+    }
+  }
+
+  Future<void> addGallery() async {
+    final photos = await pickOptionPhotos(limit: 8 - gallery.length);
+    if (mounted && photos.isNotEmpty) editOptions(() => gallery.addAll(photos));
+  }
+
+  Future<void> setColorPhoto(_ColorDraft row) async {
+    final photos = await pickOptionPhotos();
+    if (!mounted || photos.isEmpty) return;
+    editOptions(() => row.photo = photos.single);
+  }
+
+  bool addSizes() {
+    final known = sizes.map((name) => name.toLowerCase()).toSet();
+    final added = sizeName.text
+        .split(RegExp(r'[,،;؛\n]+'))
+        .map((name) => name.trim())
+        .where((name) => name.isNotEmpty && known.add(name.toLowerCase()))
+        .toList();
+    if (added.isEmpty ||
+        added.any((name) => name.length > 64) ||
+        sizes.length + added.length > 24) {
+      showError(
+        tr(
+          context,
+          'أدخل مقاسات جديدة مفصولة بفواصل. الحد 24 مقاسًا.',
+          'Enter new sizes separated by commas. Up to 24 sizes are supported.',
+        ),
+      );
+      return false;
+    }
+    editOptions(() {
+      sizes.addAll(added);
+      sizeName.clear();
+    });
+    return true;
+  }
+
   int? stockValue(String value) {
     final normalized = latinDigits(value.trim());
     if (!RegExp(r'^\d{1,9}$').hasMatch(normalized)) return null;
@@ -504,8 +910,11 @@ class _ProductEditorState extends State<_ProductEditor> {
   final detailsKey = GlobalKey();
   bool showDetails = false;
 
-  TextStyle get labelStyle =>
-      const TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w700);
+  TextStyle get labelStyle => const TextStyle(
+    color: _ink,
+    fontSize: ShopFontSize.body,
+    fontWeight: FontWeight.w700,
+  );
 
   InputDecoration decoration({String? hint, String? currency}) {
     final border = OutlineInputBorder(
@@ -520,13 +929,13 @@ class _ProductEditorState extends State<_ProductEditor> {
           : Center(widthFactor: 1, child: Text(currency, style: labelStyle)),
       suffixIconConstraints: const BoxConstraints(minHeight: 44, minWidth: 42),
       filled: true,
-      fillColor: _panel,
+      fillColor: catalogSurface,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
       enabledBorder: border,
       border: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: catalogBurgundy, width: 1.5),
+        borderSide: const BorderSide(color: catalogPrimary, width: 1.5),
       ),
     );
   }
@@ -561,7 +970,7 @@ class _ProductEditorState extends State<_ProductEditor> {
           ? TextAlign.right
           : TextAlign.left,
       keyboardType: keyboard,
-      style: const TextStyle(color: _ink, fontSize: 17),
+      style: const TextStyle(color: _ink, fontSize: ShopFontSize.body),
       decoration: decoration(hint: hint, currency: currency),
       validator:
           validator ??
@@ -605,7 +1014,7 @@ class _ProductEditorState extends State<_ProductEditor> {
               value: _addCategory,
               child: Row(
                 children: [
-                  const Icon(Icons.add, size: 19, color: catalogBurgundy),
+                  const Icon(Icons.add, size: 19, color: catalogPrimary),
                   const SizedBox(width: 8),
                   Text(tr(context, 'إضافة تصنيف', 'Add category')),
                 ],
@@ -648,7 +1057,7 @@ class _ProductEditorState extends State<_ProductEditor> {
                 thumbColor: const WidgetStatePropertyAll(Colors.white),
                 trackColor: WidgetStateProperty.resolveWith(
                   (states) => states.contains(WidgetState.selected)
-                      ? catalogBurgundy
+                      ? catalogPrimary
                       : const Color(0xffd4ccc5),
                 ),
                 trackOutlineColor: const WidgetStatePropertyAll(
@@ -669,82 +1078,254 @@ class _ProductEditorState extends State<_ProductEditor> {
             'إيقاف البيع لا يغيّر المخزون',
             'Turning off sales does not change stock',
           ),
-          style: const TextStyle(color: Color(0xff766b64), fontSize: 15),
+          style: const TextStyle(
+            color: Color(0xff766b64),
+            fontSize: ShopFontSize.body,
+          ),
         ),
     ],
   );
 
-  Widget photoPreview() => AspectRatio(
-    aspectRatio: 1.6,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        CatalogPhoto(bytes: image, radius: 12),
-        PositionedDirectional(
-          end: 9,
-          bottom: 9,
-          child: IconButton(
-            onPressed: pickingImage ? null : chooseImage,
-            tooltip: tr(context, 'تغيير الصورة', 'Change photo'),
-            style: IconButton.styleFrom(
-              backgroundColor: _panel,
-              foregroundColor: _ink,
-              shape: const CircleBorder(),
+  Widget photoPreview() => ConstrainedBox(
+    constraints: const BoxConstraints(maxHeight: 360),
+    child: AspectRatio(
+      aspectRatio: 1.6,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CatalogPhoto(bytes: image, radius: 12),
+          PositionedDirectional(
+            end: 9,
+            bottom: 9,
+            child: IconButton(
+              onPressed: pickingImage ? null : chooseImage,
+              tooltip: tr(context, 'تغيير الصورة', 'Change photo'),
+              style: IconButton.styleFrom(
+                backgroundColor: catalogSurface,
+                foregroundColor: _ink,
+                shape: const CircleBorder(),
+              ),
+              icon: const Icon(Icons.edit_outlined, size: 22),
             ),
-            icon: const Icon(Icons.edit_outlined, size: 22),
           ),
+        ],
+      ),
+    ),
+  );
+
+  Widget photoTile(ProductPhoto photo, VoidCallback? remove) => SizedBox(
+    width: 116,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Stack(
+          children: [
+            SizedBox(
+              width: 116,
+              height: 96,
+              child: CatalogPhoto(bytes: photo.bytes, radius: 9),
+            ),
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              child: IconButton(
+                tooltip: tr(
+                  context,
+                  'إزالة ${photo.name}',
+                  'Remove ${photo.name}',
+                ),
+                style: IconButton.styleFrom(backgroundColor: catalogSurface),
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: remove,
+              ),
+            ),
+          ],
         ),
       ],
     ),
   );
 
-  Widget photoPicker() {
-    final label = tr(context, 'إضافة صورة', 'Add photo');
-    return labeled(
-      label,
-      SizedBox(
-        height: 96,
-        child: Row(
-          children: [
-            if (image != null) ...[
-              SizedBox(
-                width: 105,
-                height: 96,
-                child: CatalogPhoto(bytes: image, radius: 9),
+  Widget colorField(
+    String value,
+    String hint,
+    TextDirection direction,
+    ValueChanged<String> onChanged,
+  ) => TextFormField(
+    initialValue: value,
+    enabled: !pickingImage,
+    maxLength: 64,
+    textDirection: direction,
+    decoration: InputDecoration(hintText: hint, counterText: ''),
+    onChanged: (value) {
+      onChanged(value);
+      optionsChanged = true;
+    },
+  );
+
+  Widget colorEditor(_ColorDraft row) => Card.outlined(
+    key: ObjectKey(row),
+    margin: const EdgeInsets.only(bottom: 8),
+    child: Padding(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: ResponsivePair(
+                  spacing: 8,
+                  first: colorField(
+                    row.ar,
+                    tr(context, 'اسم اللون بالعربي', 'Arabic color name'),
+                    TextDirection.rtl,
+                    (value) => row.ar = value,
+                  ),
+                  second: colorField(
+                    row.en,
+                    tr(context, 'اسم اللون بالإنجليزي', 'English color name'),
+                    TextDirection.ltr,
+                    (value) => row.en = value,
+                  ),
+                ),
               ),
-              const SizedBox(width: 10),
+              IconButton(
+                onPressed: pickingImage
+                    ? null
+                    : () => editOptions(() => colorRows.remove(row)),
+                tooltip: tr(context, 'إزالة اللون', 'Remove color'),
+                icon: const Icon(Icons.close),
+              ),
             ],
-            const Spacer(),
-            SizedBox(
-              width: 104,
-              height: 96,
-              child: CustomPaint(
-                painter: const _PhotoPickerBorder(),
-                child: TextButton(
-                  onPressed: pickingImage ? null : chooseImage,
-                  style: TextButton.styleFrom(
-                    foregroundColor: _ink,
-                    padding: const EdgeInsets.all(6),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.add, size: 26),
-                      const SizedBox(height: 4),
-                      Text(label, style: const TextStyle(fontSize: 14)),
-                    ],
-                  ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (row.photo case final photo?) ...[
+                SizedBox.square(
+                  dimension: 46,
+                  child: CatalogPhoto(bytes: photo.bytes, radius: 7),
+                ),
+                const SizedBox(width: 8),
+              ],
+              OutlinedButton.icon(
+                onPressed: pickingImage ? null : () => setColorPhoto(row),
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(
+                  row.photo == null
+                      ? tr(context, 'اختيار صورة اللون', 'Choose color photo')
+                      : tr(context, 'تغيير صورة اللون', 'Change color photo'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget productOptions() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      labeled(
+        tr(context, 'صور المنتج', 'Product photos'),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            OutlinedButton.icon(
+              onPressed: pickingImage || gallery.length >= 8
+                  ? null
+                  : addGallery,
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: Text(tr(context, 'إضافة عدة صور', 'Add multiple photos')),
+            ),
+            for (final (index, photo) in gallery.indexed)
+              photoTile(
+                photo,
+                pickingImage
+                    ? null
+                    : () => editOptions(() => gallery.removeAt(index)),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      labeled(
+        tr(context, 'الألوان وصورها', 'Colors and photos'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final row in colorRows) colorEditor(row),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                onPressed: pickingImage || colorRows.length >= 12
+                    ? null
+                    : () => editOptions(() => colorRows.add(_ColorDraft())),
+                icon: const Icon(Icons.add),
+                label: Text(
+                  colorRows.isEmpty
+                      ? tr(context, 'إضافة لون', 'Add color')
+                      : tr(context, 'إضافة لون آخر', 'Add another color'),
                 ),
               ),
             ),
           ],
         ),
       ),
-    );
-  }
+      const SizedBox(height: 12),
+      labeled(
+        tr(context, 'المقاسات', 'Sizes'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (sizes.isNotEmpty)
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final size in sizes)
+                    InputChip(
+                      label: Text(size),
+                      onDeleted: pickingImage
+                          ? null
+                          : () => editOptions(() => sizes.remove(size)),
+                    ),
+                ],
+              ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: sizeName,
+                    enabled: !pickingImage && sizes.length < 24,
+                    decoration: InputDecoration(
+                      hintText: tr(
+                        context,
+                        'مثال: S, M, L',
+                        'Example: S, M, L',
+                      ),
+                    ),
+                    onSubmitted: (_) => addSizes(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: pickingImage || sizes.length >= 24
+                      ? null
+                      : addSizes,
+                  icon: const Icon(Icons.add),
+                  label: Text(tr(context, 'إضافة المقاسات', 'Add sizes')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget details() => Column(
     key: detailsKey,
@@ -779,12 +1360,31 @@ class _ProductEditorState extends State<_ProductEditor> {
               direction: arabic ? TextDirection.ltr : TextDirection.rtl,
             ),
             const SizedBox(height: 12),
-            field(
-              description,
-              tr(context, 'الوصف', 'Description'),
-              tr(context, 'أدخل وصف المنتج', 'Enter product description'),
-              lines: 3,
-              validator: (_) => null,
+            ResponsivePair(
+              first: field(
+                descriptionAr,
+                tr(context, 'الوصف بالعربي', 'Arabic description'),
+                tr(
+                  context,
+                  'أدخل وصف المنتج بالعربي',
+                  'Enter the Arabic description',
+                ),
+                direction: TextDirection.rtl,
+                lines: 3,
+                validator: (_) => null,
+              ),
+              second: field(
+                descriptionEn,
+                tr(context, 'الوصف بالإنجليزي', 'English description'),
+                tr(
+                  context,
+                  'أدخل وصف المنتج بالإنجليزي',
+                  'Enter the English description',
+                ),
+                direction: TextDirection.ltr,
+                lines: 3,
+                validator: (_) => null,
+              ),
             ),
             const SizedBox(height: 10),
           ],
@@ -799,12 +1399,13 @@ class _ProductEditorState extends State<_ProductEditor> {
         ? tr(context, 'تعديل المنتج', 'Edit Product')
         : tr(context, 'إضافة منتج', 'Add Product'),
     language: widget.language,
+    footer: widget.buildFooter(!saving),
     body: PopScope(
       canPop: !saving,
       child: IgnorePointer(
         ignoring: saving,
         child: ColoredBox(
-          color: _panel,
+          color: catalogSurface,
           child: Form(
             key: form,
             child: SingleChildScrollView(
@@ -812,7 +1413,10 @@ class _ProductEditorState extends State<_ProductEditor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (editing) ...[photoPreview(), const SizedBox(height: 14)],
+                  if (editing && image != null) ...[
+                    photoPreview(),
+                    const SizedBox(height: 14),
+                  ],
                   field(
                     arabic ? ar : en,
                     tr(context, 'اسم المنتج', 'Product name'),
@@ -848,7 +1452,8 @@ class _ProductEditorState extends State<_ProductEditor> {
                   const SizedBox(height: 12),
                   availability(),
                   const Divider(color: catalogBorder, height: 22),
-                  if (!editing) ...[photoPicker(), const SizedBox(height: 8)],
+                  productOptions(),
+                  const Divider(color: catalogBorder, height: 22),
                   details(),
                   const SizedBox(height: 10),
                   FilledButton(
@@ -870,35 +1475,6 @@ class _ProductEditorState extends State<_ProductEditor> {
       ),
     ),
   );
-}
-
-class _PhotoPickerBorder extends CustomPainter {
-  const _PhotoPickerBorder();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(.5),
-          const Radius.circular(9),
-        ),
-      );
-    final paint = Paint()
-      ..color = _border
-      ..style = PaintingStyle.stroke;
-    for (final metric in path.computeMetrics()) {
-      for (double start = 0; start < metric.length; start += 7) {
-        canvas.drawPath(
-          metric.extractPath(start, (start + 4).clamp(0, metric.length)),
-          paint,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PhotoPickerBorder oldDelegate) => false;
 }
 
 class _AddCategoryDialog extends StatefulWidget {

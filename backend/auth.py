@@ -6,7 +6,7 @@ import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -43,7 +43,7 @@ class User(BaseModel):
 
 
 class AccountSession(User):
-    photo: str | None = None
+    photo: Optional[str] = None
 
 
 class ProfileFields(BaseModel):
@@ -54,12 +54,12 @@ class ProfileFields(BaseModel):
 
 
 class ProfileEdit(ProfileFields):
-    photo: str | None = Field(default=None, max_length=4 * ((MAX_PROFILE_IMAGE_BYTES + 2) // 3))
+    photo: Optional[str] = Field(default=None, max_length=4 * ((MAX_PROFILE_IMAGE_BYTES + 2) // 3))
 
 
 class Profile(ProfileFields):
     email: str
-    photo: str | None = None
+    photo: Optional[str] = None
 
 
 class PasswordChange(BaseModel):
@@ -144,7 +144,7 @@ def login(credentials: Credentials, request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
 
 
-def read_photo(cursor, user_id: int) -> str | None:
+def read_photo(cursor, user_id: int) -> Optional[str]:
     cursor.execute(
         "SELECT data FROM profile_image_chunks WHERE user_id = %s ORDER BY chunk_index",
         (user_id,),

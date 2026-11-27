@@ -1,6 +1,6 @@
 import base64
 import binascii
-from typing import Annotated
+from typing import Annotated, Optional
 from uuid import uuid4
 
 from pymysql import IntegrityError
@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from .auth import LOCAL_ORIGINS, require_admin, router
 from .database import IMAGE_CHUNK_BYTES, database_cursor
 from .orders import SALE_CONDITION, router as orders_router
+from .product_options import ProductOptions, read_options, write_options
 
 app = FastAPI(title="Online Shop")
 app.include_router(router)
@@ -46,13 +47,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=LOCAL_ORIGINS,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 PRODUCT_COLUMNS = (
-    "ar, en, description, price_minor, stock, published, available_for_sale, "
+    "ar, en, description, description_ar, description_en, price_minor, stock, published, available_for_sale, "
     "deleted_at IS NOT NULL AS deleted, category_id AS category, image_name, image"
 )
 
@@ -96,18 +97,21 @@ class ProductInput(BaseModel):
     ar: Name
     en: Name
     description: str = Field(default="", max_length=16000)
+    description_ar: Optional[str] = Field(default=None, max_length=16000)
+    description_en: Optional[str] = Field(default=None, max_length=16000)
     price_minor: int = Field(strict=True, ge=1, le=100_000_000)
     stock: int = Field(strict=True, ge=0, le=999_999_999)
-    expected_stock: int | None = Field(default=None, strict=True, ge=0, le=999_999_999, exclude=True)
+    expected_stock: Optional[int] = Field(default=None, strict=True, ge=0, le=999_999_999, exclude=True)
     published: bool = True
     available_for_sale: bool = True
     category: str = Field(min_length=1, max_length=36, pattern=r"^[a-z0-9-]+$")
-    image_name: str | None = Field(default=None, max_length=255)
-    image: str | None = None
+    image_name: Optional[str] = Field(default=None, max_length=255)
+    image: Optional[str] = None
+    options: Optional[ProductOptions] = None
 
     @field_validator("image")
     @classmethod
-    def validate_image(cls, value: str | None) -> str | None:
+    def validate_image(cls, value: Optional[str]) -> Optional[str]:
         if value is None:
             return None
         try:
@@ -122,6 +126,11 @@ class ProductInput(BaseModel):
 class Product(ProductInput):
     id: int
     deleted: bool
+
+
+class ProductAvailability(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    available_for_sale: bool = Field(strict=True)
 
 
 def write_product(cursor, sql, values):
@@ -143,6 +152,7 @@ def encode_product(cursor, row):
         image = b"".join(chunk["data"] for chunk in cursor.fetchall()) or None
     if image is not None:
         row["image"] = base64.b64encode(image).decode("ascii")
+    row["options"] = read_options(cursor, row["id"])
     return row
 
 
@@ -174,6 +184,18 @@ def update_product(product_id: int, product: ProductInput):
     return save_product(product, product_id)
 
 
+@app.patch("/products/{product_id}/availability", status_code=204, dependencies=[Depends(require_admin)])
+def update_product_availability(product_id: int, change: ProductAvailability):
+    with database_cursor() as cursor:
+        cursor.execute(
+            "UPDATE products SET available_for_sale=%s WHERE id=%s AND deleted_at IS NULL AND published=1",
+            (change.available_for_sale, product_id),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(404, "Published product not found")
+    return Response(status_code=204)
+
+
 @app.delete("/products/{product_id}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_product(product_id: int):
     with database_cursor() as cursor:
@@ -186,8 +208,8 @@ def delete_product(product_id: int):
     return Response(status_code=204)
 
 
-def save_product(product: ProductInput, product_id: int | None = None):
-    fields = product.model_dump(exclude={"image", "image_name"})
+def save_product(product: ProductInput, product_id: Optional[int] = None):
+    fields = product.model_dump(exclude={"image", "image_name", "options"})
     fields["category_id"] = fields.pop("category")
     if product.image is not None:
         fields["image_name"] = product.image_name
@@ -211,9 +233,9 @@ def save_product(product: ProductInput, product_id: int | None = None):
                     fields.pop("stock")
                 elif existing["stock"] != product.expected_stock:
                     raise HTTPException(409, "Stock changed. Reopen the product before editing stock.")
-            for flag in ("published", "available_for_sale"):
-                if flag not in product.model_fields_set:
-                    fields.pop(flag)
+            for field in ("published", "available_for_sale", "description_ar", "description_en"):
+                if field not in product.model_fields_set:
+                    fields.pop(field)
             assignments = ", ".join(f"{field}=%s" for field in fields)
             sql = f"UPDATE products SET {assignments} WHERE id=%s"
             values = (*fields.values(), product_id)
@@ -230,5 +252,7 @@ def save_product(product: ProductInput, product_id: int | None = None):
                     "INSERT INTO product_image_chunks (product_id, chunk_index, data) VALUES (%s, %s, %s)",
                     (product_id, index, image[offset:offset + IMAGE_CHUNK_BYTES]),
                 )
+        if product.options is not None:
+            write_options(cursor, product_id, product.options)
         cursor.execute(f"SELECT id, {PRODUCT_COLUMNS} FROM products WHERE id=%s", (product_id,))
         return encode_product(cursor, cursor.fetchone())
