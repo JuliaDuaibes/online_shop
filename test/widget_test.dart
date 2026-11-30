@@ -7,13 +7,14 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:oline_shop/account_settings.dart';
-import 'package:oline_shop/main.dart';
-import 'package:oline_shop/preview_ui.dart';
-import 'package:oline_shop/product_options.dart';
-import 'package:oline_shop/products_api.dart';
-import 'package:oline_shop/shop_preview.dart';
-import 'package:oline_shop/price_input.dart';
+import 'package:oline_shop/app/store_app.dart';
+import 'package:oline_shop/features/account/account_settings.dart';
+import 'package:oline_shop/features/catalog/product_options.dart';
+import 'package:oline_shop/features/catalog/products_api.dart';
+import 'package:oline_shop/features/catalog/shop_preview.dart';
+import 'package:oline_shop/shared/theme/shop_theme.dart';
+import 'package:oline_shop/shared/utils/price_input.dart';
+import 'package:oline_shop/shared/widgets/preview_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const demoProducts = [
@@ -492,7 +493,7 @@ void main() {
         expect(find.text('Stone'), findsOneWidget);
         expect(find.text('Ivory'), findsOneWidget);
         expect(find.text('A lightweight linen scarf'), findsOneWidget);
-        await tap(tester, find.text('عر'));
+        await tap(tester, find.text('عربي'));
         expect(find.text('وشاح خفيف من الكتان'), findsOneWidget);
         expect(find.text('حجري'), findsOneWidget);
         expect(find.text('عاجي'), findsOneWidget);
@@ -617,7 +618,7 @@ void main() {
     await tap(tester, find.text('EN'));
     final english = find.text('No products yet');
     expect(Directionality.of(tester.element(english)), TextDirection.ltr);
-    await tap(tester, find.text('عر'));
+    await tap(tester, find.text('عربي'));
     expect(Directionality.of(tester.element(arabic)), TextDirection.rtl);
   });
 
@@ -929,6 +930,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, continueToVisa);
     expect(find.text('Visa Payment'), findsOneWidget);
+    expect(find.text('VISA'), findsNothing);
     expect(find.byTooltip('Cart'), findsOneWidget);
     expect(find.text('₪240'), findsOneWidget);
     final cardFields = find.byType(TextField);
@@ -948,7 +950,6 @@ void main() {
       tester.widget<TextField>(cardFields.at(1)).controller!.text,
       '1111 1111 1111 1111',
     );
-    expect(find.textContaining('••••  1111'), findsOneWidget);
     await tester.ensureVisible(cardFields.at(2));
     await tester.enterText(cardFields.at(2), '12/3');
     await tester.ensureVisible(cardFields.at(3));

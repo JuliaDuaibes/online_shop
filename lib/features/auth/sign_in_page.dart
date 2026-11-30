@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../shared/theme/shop_theme.dart';
+import '../../shared/widgets/preview_ui.dart';
 import 'auth_api.dart';
-import 'preview_ui.dart';
 
 class SignInPage extends StatefulWidget {
   const SignInPage({
@@ -78,49 +79,23 @@ class _SignInPageState extends State<SignInPage> {
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(10, 34, 10, 13),
+        padding: const EdgeInsets.fromLTRB(16, 34, 16, 16),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: LanguageButton(onPressed: widget.onToggleLanguage),
-              ),
-            ),
-            const SizedBox(height: 26),
-            ResponsivePair(
-              spacing: 26,
-              first: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .65,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: LanguageButton(onPressed: widget.onToggleLanguage),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: AspectRatio(
-                    aspectRatio: 4 / 3,
-                    child: Transform.scale(
-                      scale: 1.07,
-                      alignment: Alignment.topCenter,
-                      child: Image.asset(
-                        'assets/images/sign_in_hero.png',
-                        fit: BoxFit.cover,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              second: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: buildForm(context),
-              ),
+                const SizedBox(height: 26),
+                buildForm(context),
+              ],
             ),
-            const SizedBox(height: 24),
-            const ShopTrustFooter(),
-          ],
+          ),
         ),
       ),
     ),

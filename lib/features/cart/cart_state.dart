@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'auth_api.dart';
-import 'products_api.dart';
+import '../auth/auth_api.dart';
+import '../catalog/products_api.dart';
 
 typedef CartLine = ({int id, String? color, String? size});
 

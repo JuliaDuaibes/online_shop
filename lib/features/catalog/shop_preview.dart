@@ -2,13 +2,14 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import 'checkout_preview.dart';
-import 'customer_cart.dart';
+import '../../shared/theme/shop_theme.dart';
+import '../../shared/utils/price_input.dart';
+import '../../shared/widgets/preview_ui.dart';
+import '../cart/cart_state.dart';
+import '../checkout/checkout_preview.dart';
+import '../orders/order_history.dart';
 import 'product_options.dart';
-import 'order_history.dart';
-import 'preview_ui.dart';
 import 'products_api.dart';
-import 'price_input.dart';
 
 class Category {
   const Category(this.id, this.ar, this.en);
@@ -108,13 +109,8 @@ class PreviewProduct {
   );
 }
 
-typedef Filters = ({String? category, int? min, int? max, bool inStock});
-const Filters noFilters = (
-  category: null,
-  min: null,
-  max: null,
-  inStock: false,
-);
+typedef Filters = ({String? category, int? min, int? max});
+const Filters noFilters = (category: null, min: null, max: null);
 
 class ShopPreview extends StatefulWidget {
   const ShopPreview({
@@ -392,8 +388,7 @@ class _ShopPreviewState extends State<ShopPreview> {
 
   Widget buildStore(BuildContext context, List<PreviewProduct> products) {
     final query = catalogSearchTerms(search.text);
-    final hasAdvancedFilters =
-        filters.min != null || filters.max != null || filters.inStock;
+    final hasAdvancedFilters = filters.min != null || filters.max != null;
     final results =
         products
             .where(
@@ -402,8 +397,7 @@ class _ShopPreviewState extends State<ShopPreview> {
                   (filters.category == null ||
                       filters.category == product.category) &&
                   (filters.min == null || product.price >= filters.min!) &&
-                  (filters.max == null || product.price <= filters.max!) &&
-                  (!filters.inStock || product.stock > 0),
+                  (filters.max == null || product.price <= filters.max!),
             )
             .toList()
           ..sort((a, b) => (b.id ?? 0).compareTo(a.id ?? 0));
@@ -575,7 +569,6 @@ class _ShopPreviewState extends State<ShopPreview> {
               category: category?.id,
               min: filters.min,
               max: filters.max,
-              inStock: filters.inStock,
             ),
           );
         },
@@ -1073,7 +1066,6 @@ class _FilterSheetState extends State<_FilterSheet> {
     borderSide: BorderSide(color: catalogBorder),
   );
   late Future<List<Category>> categories = widget.loadCategories();
-  late bool inStock = widget.initial.inStock;
   late final min = priceController(widget.initial.min);
   late final max = priceController(widget.initial.max);
 
@@ -1235,14 +1227,6 @@ class _FilterSheetState extends State<_FilterSheet> {
                   ),
                 ],
               ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                side: const BorderSide(color: catalogPrimary, width: 1.5),
-                title: Text(tr(context, 'المتوفر فقط', 'In stock only')),
-                value: inStock,
-                onChanged: (value) => setState(() => inStock = value!),
-              ),
               const SizedBox(height: 10),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -1258,7 +1242,6 @@ class _FilterSheetState extends State<_FilterSheet> {
                           : categoryField.currentState!.value,
                       min: parse(min.text),
                       max: parse(max.text),
-                      inStock: inStock,
                     ));
                   }
                 },

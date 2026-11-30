@@ -4,11 +4,12 @@ import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
-import 'preview_ui.dart';
-import 'product_options.dart';
-import 'products_api.dart';
-import 'shop_preview.dart';
-import 'price_input.dart';
+import '../../shared/theme/shop_theme.dart';
+import '../../shared/utils/price_input.dart';
+import '../../shared/widgets/preview_ui.dart';
+import '../catalog/product_options.dart';
+import '../catalog/products_api.dart';
+import '../catalog/shop_preview.dart';
 
 const _ink = Color(0xff161212);
 const _border = Color(0xffb9aba0);

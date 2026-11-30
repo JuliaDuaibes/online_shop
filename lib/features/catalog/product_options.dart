@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 
-import 'preview_ui.dart' show tr;
+import '../../shared/widgets/preview_ui.dart' show tr;
 
 typedef ProductChoice = ({String? color, String? size});
 

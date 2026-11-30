@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-import 'products_api.dart';
+import '../catalog/products_api.dart';
 
 class ShopUser {
   const ShopUser(this.email, this.role, {this.photo});

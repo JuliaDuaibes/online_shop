@@ -4,12 +4,13 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'customer_cart.dart';
+import '../../shared/widgets/preview_ui.dart';
+import '../cart/cart_state.dart';
+import '../catalog/products_api.dart';
 import 'delivery_location.dart';
 import 'delivery_location_picker.dart';
-import 'preview_ui.dart';
-import 'products_api.dart';
-import 'price_input.dart' show latinDigits;
+import '../../shared/utils/price_input.dart' show latinDigits;
+import '../../shared/theme/shop_theme.dart';
 
 class CheckoutDraft {
   const CheckoutDraft(this.items);
@@ -818,18 +819,6 @@ class _PaymentPreviewState extends State<PaymentPreview> {
   Widget build(BuildContext context) {
     final canConfirm =
         widget.onConfirm != null && receipt == null && !cartChanged;
-    final cardPreview = ListenableBuilder(
-      listenable: Listenable.merge([holder, number, expiry]),
-      builder: (context, _) {
-        final entered = digits(number.text);
-        final last = entered.substring(max(0, entered.length - 4));
-        return _DemoVisaCard(
-          lastFour: last,
-          holder: holder.text.trim(),
-          expiry: expiry.text,
-        );
-      },
-    );
     return PopScope(
       canPop: !saving && receipt == null && !cartChanged,
       child: ShopPage(
@@ -866,13 +855,11 @@ class _PaymentPreviewState extends State<PaymentPreview> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              if (!cartChanged) const SizedBox(height: 16),
               if (receipt case final saved?)
                 receiptCard(saved)
-              else if (cartChanged)
-                cardPreview
-              else
-                ResponsivePair(first: cardPreview, second: cardForm()),
+              else if (!cartChanged)
+                cardForm(),
             ],
           ),
         ),
@@ -938,95 +925,4 @@ class _PaymentPreviewState extends State<PaymentPreview> {
       ),
     );
   }
-}
-
-class _DemoVisaCard extends StatelessWidget {
-  const _DemoVisaCard({
-    required this.lastFour,
-    required this.holder,
-    required this.expiry,
-  });
-
-  final String lastFour, holder, expiry;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: tr(context, 'معاينة بطاقة فيزا', 'Visa card preview'),
-    excludeSemantics: true,
-    child: Directionality(
-      textDirection: TextDirection.ltr,
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [Color(0xff913552), catalogPrimary, Color(0xff421222)],
-          ),
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: DefaultTextStyle(
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            color: Colors.white,
-            fontSize: ShopFontSize.body,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Icon(
-                    Icons.contactless_rounded,
-                    color: Colors.white,
-                    size: 26,
-                  ),
-                  Text(
-                    'VISA',
-                    style: TextStyle(
-                      fontSize: ShopFontSize.sectionTitle,
-                      fontWeight: FontWeight.w800,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Icon(
-                Icons.sim_card_rounded,
-                color: Color(0xffeadba1),
-                size: 29,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                lastFour.isEmpty
-                    ? '••••  ••••  ••••  ••••'
-                    : '••••  ••••  ••••  $lastFour',
-                style: const TextStyle(
-                  fontSize: ShopFontSize.body,
-                  letterSpacing: 2,
-                ),
-              ),
-              const SizedBox(height: 13),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      holder.isEmpty ? 'CARD HOLDER' : holder.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(expiry.isEmpty ? 'MM/YY' : expiry),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
 }

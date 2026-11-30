@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
-import 'shop_preview.dart';
 import 'product_options.dart';
+import 'shop_preview.dart';
 
 enum OrderStatus {
   newOrder('new'),

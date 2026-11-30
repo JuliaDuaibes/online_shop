@@ -4,8 +4,9 @@ import 'dart:ui' as ui;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
-import 'auth_api.dart';
-import 'preview_ui.dart';
+import '../../shared/theme/shop_theme.dart';
+import '../../shared/widgets/preview_ui.dart';
+import '../auth/auth_api.dart';
 
 class AccountSettings extends StatefulWidget {
   const AccountSettings({

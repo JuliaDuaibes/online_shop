@@ -2,50 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-const catalogSurface = Color(0xfffffbf7);
-const catalogPrimary = Color(0xff671c32);
-const catalogTint = Color(0xfff2d7d6);
-const catalogBorder = Color(0xffd9cabe);
-const catalogText = Color(0xff2c1d1c);
-const catalogMuted = Color(0xff6d5d56);
-const catalogNeutral = Color(0xffefe1d6);
-const catalogPaper = Color(0xfffaf5ef);
-
-abstract final class ShopFontSize {
-  static const pageTitle = 28.0;
-  static const sectionTitle = 20.0;
-  static const body = 16.0;
-  static const caption = 13.0;
-}
-
-const shopTextTheme = TextTheme(
-  displayLarge: TextStyle(fontSize: ShopFontSize.pageTitle),
-  displayMedium: TextStyle(fontSize: ShopFontSize.pageTitle),
-  displaySmall: TextStyle(fontSize: ShopFontSize.pageTitle),
-  headlineLarge: TextStyle(fontSize: ShopFontSize.pageTitle),
-  headlineMedium: TextStyle(fontSize: ShopFontSize.pageTitle),
-  headlineSmall: TextStyle(fontSize: ShopFontSize.pageTitle),
-  titleLarge: TextStyle(fontSize: ShopFontSize.sectionTitle),
-  titleMedium: TextStyle(fontSize: ShopFontSize.body),
-  titleSmall: TextStyle(fontSize: ShopFontSize.body),
-  bodyLarge: TextStyle(fontSize: ShopFontSize.body),
-  bodyMedium: TextStyle(fontSize: ShopFontSize.body),
-  bodySmall: TextStyle(fontSize: ShopFontSize.caption),
-  labelLarge: TextStyle(fontSize: ShopFontSize.body),
-  labelMedium: TextStyle(fontSize: ShopFontSize.caption),
-  labelSmall: TextStyle(fontSize: ShopFontSize.caption),
-);
-
-RoundedRectangleBorder catalogShape(double radius) => RoundedRectangleBorder(
-  borderRadius: BorderRadius.circular(radius),
-  side: const BorderSide(color: catalogBorder),
-);
-
-const catalogPriceStyle = TextStyle(
-  color: catalogPrimary,
-  fontWeight: FontWeight.bold,
-  fontSize: ShopFontSize.body,
-);
+import '../theme/shop_theme.dart';
 
 class CatalogPhoto extends StatelessWidget {
   const CatalogPhoto({super.key, required this.bytes, required this.radius});
@@ -175,91 +132,8 @@ class LanguageButton extends StatelessWidget {
         children: [
           const Icon(Icons.language_rounded, size: 18),
           const SizedBox(width: 6),
-          Text(tr(context, 'EN', 'عر')),
+          Text(tr(context, 'EN', 'عربي')),
         ],
-      ),
-    );
-  }
-}
-
-class ShopTrustFooter extends StatelessWidget {
-  const ShopTrustFooter({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      (
-        const Icon(Icons.shield_outlined),
-        tr(context, 'الحساب', 'Account'),
-        tr(context, 'دخول بكلمة مرور', 'Password sign-in'),
-      ),
-      (
-        const ShopCartIcon(),
-        tr(context, 'الشراء', 'Shopping'),
-        tr(context, 'مراجعة السلة', 'Review your cart'),
-      ),
-      (
-        const Icon(Icons.local_shipping_outlined),
-        tr(context, 'الطلبات', 'Orders'),
-        tr(context, 'متابعة التوصيل', 'Track delivery'),
-      ),
-    ];
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: catalogSurface,
-        border: Border(top: BorderSide(color: catalogBorder)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-        child: IntrinsicHeight(
-          child: Row(
-            children: [
-              for (final (index, item) in items.indexed) ...[
-                if (index != 0)
-                  const VerticalDivider(width: 1, color: catalogBorder),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: Row(
-                      children: [
-                        IconTheme.merge(
-                          data: const IconThemeData(
-                            size: 18,
-                            color: catalogPrimary,
-                          ),
-                          child: item.$1,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                item.$2,
-                                style: const TextStyle(
-                                  fontSize: ShopFontSize.caption,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                item.$3,
-                                style: const TextStyle(
-                                  fontSize: ShopFontSize.caption,
-                                  color: catalogMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }

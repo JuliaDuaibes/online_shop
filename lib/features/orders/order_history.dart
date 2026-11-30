@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'preview_ui.dart';
-import 'product_options.dart' show localizedProductText;
-import 'products_api.dart';
+import '../../shared/widgets/preview_ui.dart';
+import '../catalog/product_options.dart' show localizedProductText;
+import '../../shared/theme/shop_theme.dart';
+import '../catalog/products_api.dart';
 
 class OrderHistory extends StatefulWidget {
   const OrderHistory({

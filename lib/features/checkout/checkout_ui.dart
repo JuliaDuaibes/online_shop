@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'preview_ui.dart';
+import '../../shared/theme/shop_theme.dart';
 
 class CheckoutSurface extends StatelessWidget {
   const CheckoutSurface({

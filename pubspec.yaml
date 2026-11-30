@@ -27,7 +27,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/sign_in_hero.png
     - assets/fonts/inter-OFL.txt
     - assets/fonts/cairo-OFL.txt
   fonts:
