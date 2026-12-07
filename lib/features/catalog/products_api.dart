@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
+import '../../core/network/api_config.dart';
 import 'product_options.dart';
 import 'shop_preview.dart';
 
@@ -50,14 +50,7 @@ class ProductsApi {
   const ProductsApi(this.client);
 
   final http.Client client;
-  static String get baseUrl {
-    const configured = String.fromEnvironment('PRODUCTS_API_URL');
-    if (configured.isNotEmpty) return configured;
-    final host = kIsWeb && Uri.base.host == 'localhost'
-        ? 'localhost'
-        : '127.0.0.1';
-    return 'http://$host:8000';
-  }
+  static String get baseUrl => shopApiBaseUrl;
 
   Future<List<PreviewProduct>> list({bool admin = false}) async {
     final path = admin ? '/admin/products' : '/products';

@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../core/network/session_client.dart'
@@ -16,6 +15,7 @@ import '../features/catalog/products_page.dart';
 import '../features/catalog/shop_preview.dart';
 import '../features/checkout/checkout_preview.dart';
 import '../features/orders/order_history.dart';
+import '../shared/localization/shop_localizations.dart';
 import '../shared/theme/shop_theme.dart';
 import '../shared/widgets/preview_ui.dart';
 
@@ -56,6 +56,7 @@ class _StoreAppState extends State<StoreApp> {
 
   Future<void> restore() async {
     try {
+      await restoreSession(client);
       await setSession(await authApi.currentUser());
     } catch (_) {
       if (mounted) {
@@ -93,15 +94,7 @@ class _StoreAppState extends State<StoreApp> {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              tr(
-                context,
-                'تعذر تسجيل الخروج. حاول مجددًا.',
-                'Could not sign out. Try again.',
-              ),
-            ),
-          ),
+          SnackBar(content: Text(shopText(context, 'app.signOutFailed'))),
         );
       }
     } finally {
@@ -122,8 +115,8 @@ class _StoreAppState extends State<StoreApp> {
 
   Widget get language => LanguageButton(onPressed: toggleLanguage);
 
-  Future<ShopTab?> openAccount(BuildContext context) =>
-      Navigator.of(context).push<ShopTab>(
+  Future<ShopTab?> openAccount(BuildContext context) => Navigator.of(context)
+      .push<ShopTab>(
         MaterialPageRoute<ShopTab>(
           builder: (pageContext) => accountPage(
             pageContext,
@@ -163,11 +156,15 @@ class _StoreAppState extends State<StoreApp> {
     }
   }
 
-  Widget adminFooter(AdminTab? selected, {bool enabled = true}) =>
-      AdminProductFooter(
-        selected: selected,
-        onSelected: enabled ? goToAdminTab : null,
-      );
+  Widget adminFooter(
+    AdminTab? selected, {
+    bool enabled = true,
+    bool allowReselection = false,
+  }) => AdminProductFooter(
+    selected: selected,
+    onSelected: enabled ? goToAdminTab : null,
+    allowReselection: allowReselection,
+  );
 
   Future<void> goToCustomerTab(ShopTab tab) async {
     final navigator = navigatorKey.currentState!;
@@ -200,7 +197,7 @@ class _StoreAppState extends State<StoreApp> {
       ValueListenableBuilder(
         valueListenable: profilePhoto,
         builder: (context, photo, _) => IconButton(
-          tooltip: tr(context, 'إعدادات الحساب', 'Account Settings'),
+          tooltip: shopText(context, 'app.accountSettings'),
           icon: ProfileAvatar(
             photo: photo,
             size: admin ? 46 : 36,
@@ -214,11 +211,14 @@ class _StoreAppState extends State<StoreApp> {
   Widget build(BuildContext context) => MaterialApp(
     navigatorKey: navigatorKey,
     initialRoute: useHomeRoute ? '/' : null,
-    onGenerateTitle: (context) => tr(context, 'المتجر', 'Store'),
+    onGenerateTitle: (context) => shopText(context, 'common.store'),
     debugShowCheckedModeBanner: false,
     locale: locale,
-    supportedLocales: const [Locale('ar'), Locale('en')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: ShopLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      ShopLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
     theme: buildShopTheme(locale),
     home: Builder(builder: (context) => openPage(context, '/')),
     routes: {
@@ -242,7 +242,7 @@ class _StoreAppState extends State<StoreApp> {
     }
     if (restoreFailed) {
       return ShopPage(
-        title: tr(context, 'المتجر', 'Store'),
+        title: shopText(context, 'common.store'),
         language: language,
         body: Center(
           child: TextButton(
@@ -253,13 +253,7 @@ class _StoreAppState extends State<StoreApp> {
               });
               restore();
             },
-            child: Text(
-              tr(
-                context,
-                'تعذر تحميل الجلسة. أعد المحاولة',
-                'Could not load session. Retry',
-              ),
-            ),
+            child: Text(shopText(context, 'app.sessionRestoreFailed')),
           ),
         ),
       );
@@ -275,7 +269,7 @@ class _StoreAppState extends State<StoreApp> {
     if (account.isAdmin && route != storePreviewRoute) {
       return switch (route) {
         adminOrdersRoute => ShopPage(
-          title: tr(context, 'إدارة الطلبات', 'Order Management'),
+          title: shopText(context, 'common.orderManagement'),
           language: language,
           footer: adminFooter(AdminTab.orders),
           body: OrderHistory(
@@ -296,7 +290,11 @@ class _StoreAppState extends State<StoreApp> {
             admin: true,
           ),
           footer: adminFooter(AdminTab.products),
-          buildEditorFooter: (enabled) => adminFooter(null, enabled: enabled),
+          buildEditorFooter: (enabled) => adminFooter(
+            AdminTab.products,
+            enabled: enabled,
+            allowReselection: true,
+          ),
           api: productsApi,
         ),
       };

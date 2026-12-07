@@ -2,8 +2,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../shared/localization/shop_localizations.dart';
 import '../../shared/theme/shop_theme.dart';
 import '../../shared/widgets/preview_ui.dart';
 import '../auth/auth_api.dart';
@@ -42,7 +43,7 @@ class _AccountSettingsState extends State<AccountSettings> {
   bool busy = true;
   bool pickingPhoto = false;
 
-  String label(String ar, String en) => tr(context, ar, en);
+  String label(String key) => shopText(context, key);
 
   @override
   void initState() {
@@ -65,9 +66,8 @@ class _AccountSettingsState extends State<AccountSettings> {
   }
 
   void showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> run(Future<void> Function() action) async {
@@ -81,14 +81,8 @@ class _AccountSettingsState extends State<AccountSettings> {
       } else {
         showMessage(
           error is AuthFailure && error.status == 403
-              ? label(
-                  'كلمة المرور الحالية غير صحيحة',
-                  'Incorrect current password',
-                )
-              : label(
-                  'تعذر إكمال الطلب. حاول مجددًا.',
-                  'Could not complete the request. Try again.',
-                ),
+              ? label('account.incorrectCurrentPassword')
+              : label('account.requestFailed'),
         );
       }
     } finally {
@@ -137,12 +131,7 @@ class _AccountSettingsState extends State<AccountSettings> {
       if (mounted) setState(() => replacementPhoto = bytes);
     } catch (_) {
       if (mounted) {
-        showMessage(
-          label(
-            'اختر صورة JPEG أو PNG أو WebP بحجم لا يتجاوز ٢ ميغابايت.',
-            'Choose a JPEG, PNG or WebP photo up to 2 MB.',
-          ),
-        );
+        showMessage(label('account.profilePhotoRequirements'));
       }
     } finally {
       if (mounted) setState(() => pickingPhoto = false);
@@ -161,7 +150,7 @@ class _AccountSettingsState extends State<AccountSettings> {
     name.text = result.fullName;
     phone.text = result.phone;
     widget.onPhotoChanged(result.photo);
-    showMessage(label('تم حفظ التغييرات', 'Changes saved'));
+    showMessage(label('account.changesSaved'));
   });
 
   void changePassword() {
@@ -246,7 +235,7 @@ class _AccountSettingsState extends State<AccountSettings> {
         ),
         IconButton.filled(
           onPressed: busy || pickingPhoto ? null : choosePhoto,
-          tooltip: label('تغيير الصورة', 'Change Photo'),
+          tooltip: label('account.changePhoto'),
           style: IconButton.styleFrom(
             backgroundColor: catalogPrimary,
             foregroundColor: catalogSurface,
@@ -273,9 +262,7 @@ class _AccountSettingsState extends State<AccountSettings> {
             Row(
               children: [
                 Expanded(
-                  child: sectionTitle(
-                    label('المعلومات الشخصية', 'Personal Information'),
-                  ),
+                  child: sectionTitle(label('account.personalInformation')),
                 ),
                 const SizedBox(width: 16),
                 photoEditor(),
@@ -283,7 +270,7 @@ class _AccountSettingsState extends State<AccountSettings> {
             ),
             const SizedBox(height: 14),
             field(
-              title: label('البريد الإلكتروني', 'Email'),
+              title: label('common.email'),
               icon: Icons.lock_outline,
               buildField: (decoration) => TextFormField(
                 key: const ValueKey('profile-email'),
@@ -294,7 +281,7 @@ class _AccountSettingsState extends State<AccountSettings> {
               ),
             ),
             field(
-              title: label('الاسم الكامل', 'Full Name'),
+              title: label('account.fullName'),
               buildField: (decoration) => TextField(
                 key: const ValueKey('profile-name'),
                 controller: name,
@@ -304,7 +291,7 @@ class _AccountSettingsState extends State<AccountSettings> {
               ),
             ),
             field(
-              title: label('رقم الهاتف', 'Phone Number'),
+              title: label('account.phoneNumber'),
               buildField: (decoration) => TextField(
                 key: const ValueKey('profile-phone'),
                 controller: phone,
@@ -325,14 +312,14 @@ class _AccountSettingsState extends State<AccountSettings> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: Text(label('حفظ التغييرات', 'Save Changes')),
+              child: Text(label('common.saveChanges')),
             ),
           ],
         ),
         second: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            sectionTitle(label('تغيير كلمة المرور', 'Change Password')),
+            sectionTitle(label('account.changePassword')),
             const SizedBox(height: 14),
             Form(
               key: passwordForm,
@@ -340,49 +327,37 @@ class _AccountSettingsState extends State<AccountSettings> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   field(
-                    title: label('كلمة المرور الحالية', 'Current Password'),
+                    title: label('account.currentPassword'),
                     buildField: (decoration) => _PasswordField(
                       controller: current,
                       decoration: decoration,
                       enabled: !busy,
                       validator: (value) =>
                           value!.isEmpty || value.runes.length > 256
-                          ? label(
-                              'أدخل كلمة المرور الحالية',
-                              'Enter your current password (up to 256 characters)',
-                            )
+                          ? label('account.enterCurrentPassword')
                           : null,
                     ),
                   ),
                   field(
-                    title: label('كلمة المرور الجديدة', 'New Password'),
+                    title: label('account.newPassword'),
                     buildField: (decoration) => _PasswordField(
                       controller: replacement,
                       decoration: decoration,
                       enabled: !busy,
                       validator: (value) =>
                           value!.runes.length < 12 || value.runes.length > 256
-                          ? label(
-                              'استخدم من 12 إلى 256 حرفًا',
-                              'Use 12–256 characters',
-                            )
+                          ? label('account.passwordLength')
                           : null,
                     ),
                   ),
                   field(
-                    title: label(
-                      'تأكيد كلمة المرور الجديدة',
-                      'Confirm New Password',
-                    ),
+                    title: label('account.confirmNewPassword'),
                     buildField: (decoration) => _PasswordField(
                       controller: confirmation,
                       decoration: decoration,
                       enabled: !busy,
                       validator: (value) => value != replacement.text
-                          ? label(
-                              'كلمتا المرور غير متطابقتين',
-                              'Passwords do not match',
-                            )
+                          ? label('account.passwordsDoNotMatch')
                           : null,
                     ),
                   ),
@@ -394,7 +369,7 @@ class _AccountSettingsState extends State<AccountSettings> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: Text(label('تغيير كلمة المرور', 'Change Password')),
+                    child: Text(label('account.changePassword')),
                   ),
                 ],
               ),
@@ -433,7 +408,7 @@ class _AccountSettingsState extends State<AccountSettings> {
                         child: Semantics(
                           header: true,
                           child: Text(
-                            label('حسابي', 'My account'),
+                            label('account.myAccount'),
                             style: const TextStyle(
                               color: catalogText,
                               fontSize: ShopFontSize.pageTitle,
@@ -463,9 +438,7 @@ class _AccountSettingsState extends State<AccountSettings> {
                                   ? const CircularProgressIndicator()
                                   : TextButton(
                                       onPressed: load,
-                                      child: Text(
-                                        label('إعادة المحاولة', 'Retry'),
-                                      ),
+                                      child: Text(label('common.retry')),
                                     ),
                             ),
                           ),
@@ -487,7 +460,7 @@ class _AccountSettingsState extends State<AccountSettings> {
                               const Icon(Icons.logout, size: 22),
                               Expanded(
                                 child: Text(
-                                  label('تسجيل الخروج', 'Sign out'),
+                                  label('account.signOut'),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontSize: ShopFontSize.body,
@@ -580,8 +553,8 @@ class _PasswordFieldState extends State<_PasswordField> {
     decoration: widget.decoration.copyWith(
       suffixIcon: IconButton(
         tooltip: hidden
-            ? tr(context, 'إظهار كلمة المرور', 'Show password')
-            : tr(context, 'إخفاء كلمة المرور', 'Hide password'),
+            ? shopText(context, 'common.showPassword')
+            : shopText(context, 'common.hidePassword'),
         onPressed: widget.enabled
             ? () => setState(() => hidden = !hidden)
             : null,

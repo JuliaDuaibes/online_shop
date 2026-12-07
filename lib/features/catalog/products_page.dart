@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../shared/widgets/preview_ui.dart';
+import '../../shared/localization/shop_localizations.dart';
 import '../admin/preview_admin.dart';
 import 'products_api.dart';
 import 'shop_preview.dart' show PreviewProduct;
@@ -42,7 +42,7 @@ class _ProductsPageState extends State<ProductsPage> {
         );
       }
       return AdminProductPage(
-        title: tr(context, 'إدارة المنتجات', 'Product Management'),
+        title: shopText(context, 'admin.productManagement'),
         language: widget.language,
         leading: widget.profileAvatar,
         footer: widget.footer,
@@ -51,18 +51,12 @@ class _ProductsPageState extends State<ProductsPage> {
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      tr(
-                        context,
-                        'تعذر تحميل المنتجات',
-                        'Could not load products',
-                      ),
-                    ),
+                    Text(shopText(context, 'common.couldNotLoadProducts')),
                     TextButton(
                       onPressed: () => setState(() {
                         products = widget.api.list(admin: true);
                       }),
-                      child: Text(tr(context, 'إعادة المحاولة', 'Retry')),
+                      child: Text(shopText(context, 'common.retry')),
                     ),
                   ],
                 )

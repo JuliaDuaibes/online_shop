@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../shared/localization/shop_localizations.dart';
 import '../../shared/theme/shop_theme.dart';
 import '../../shared/widgets/preview_ui.dart';
 import 'auth_api.dart';
@@ -58,21 +59,9 @@ class _SignInPageState extends State<SignInPage> {
   }
 
   String errorText(BuildContext context) => switch (errorStatus) {
-    401 => tr(
-      context,
-      'البريد الإلكتروني أو كلمة المرور غير صحيحة',
-      'Invalid email or password',
-    ),
-    422 => tr(
-      context,
-      'تحقق من البريد الإلكتروني وكلمة المرور',
-      'Check your email and password',
-    ),
-    _ => tr(
-      context,
-      'تعذر الاتصال بالمتجر. حاول مجددًا.',
-      'Could not reach the store. Try again.',
-    ),
+    401 => shopText(context, 'auth.invalidEmailOrPassword'),
+    422 => shopText(context, 'auth.checkYourEmailAndPassword'),
+    _ => shopText(context, 'auth.storeConnectionFailed'),
   };
 
   @override
@@ -110,7 +99,7 @@ class _SignInPageState extends State<SignInPage> {
           Semantics(
             header: true,
             child: Text(
-              tr(context, 'أهلًا بعودتك', 'Welcome back'),
+              shopText(context, 'auth.welcomeBack'),
               style: const TextStyle(
                 color: catalogPrimary,
                 fontSize: ShopFontSize.pageTitle,
@@ -121,7 +110,7 @@ class _SignInPageState extends State<SignInPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            tr(context, 'سجّل دخولك إلى المتجر', 'Sign in to the store'),
+            shopText(context, 'auth.signInToTheStore'),
             style: const TextStyle(
               color: catalogMuted,
               fontSize: ShopFontSize.body,
@@ -143,16 +132,12 @@ class _SignInPageState extends State<SignInPage> {
             ),
             autofillHints: const [AutofillHints.email],
             decoration: fieldDecoration(
-              tr(context, 'البريد الإلكتروني', 'Email'),
+              shopText(context, 'common.email'),
               Icons.mail_outline_rounded,
             ),
             validator: (value) => value?.trim().contains('@') == true
                 ? null
-                : tr(
-                    context,
-                    'أدخل بريدًا إلكترونيًا صالحًا',
-                    'Enter a valid email',
-                  ),
+                : shopText(context, 'auth.enterAValidEmail'),
           ),
           const SizedBox(height: 14),
           TextFormField(
@@ -167,7 +152,7 @@ class _SignInPageState extends State<SignInPage> {
             maxLength: 256,
             autofillHints: const [AutofillHints.password],
             decoration: fieldDecoration(
-              tr(context, 'كلمة المرور', 'Password'),
+              shopText(context, 'auth.password'),
               Icons.lock_outline_rounded,
               counterText: '',
               suffixIcon: IconButton(
@@ -175,8 +160,8 @@ class _SignInPageState extends State<SignInPage> {
                   obscurePassword = !obscurePassword;
                 }),
                 tooltip: obscurePassword
-                    ? tr(context, 'إظهار كلمة المرور', 'Show password')
-                    : tr(context, 'إخفاء كلمة المرور', 'Hide password'),
+                    ? shopText(context, 'common.showPassword')
+                    : shopText(context, 'common.hidePassword'),
                 icon: Icon(
                   obscurePassword
                       ? Icons.visibility_outlined
@@ -187,7 +172,7 @@ class _SignInPageState extends State<SignInPage> {
             onFieldSubmitted: (_) => submit(),
             validator: (value) {
               if (value == null || value.isEmpty) {
-                return tr(context, 'أدخل كلمة المرور', 'Enter your password');
+                return shopText(context, 'auth.enterYourPassword');
               }
               return null;
             },
@@ -226,8 +211,8 @@ class _SignInPageState extends State<SignInPage> {
                 Expanded(
                   child: Text(
                     busy
-                        ? tr(context, 'جارٍ التحميل…', 'Please wait…')
-                        : tr(context, 'تسجيل الدخول', 'Sign in'),
+                        ? shopText(context, 'auth.pleaseWait')
+                        : shopText(context, 'auth.signIn'),
                     textAlign: TextAlign.center,
                   ),
                 ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const catalogSurface = Color(0xfffffbf7);
 const catalogPrimary = Color(0xff671c32);

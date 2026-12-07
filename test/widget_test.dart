@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -207,6 +207,14 @@ void previewRoute(WidgetTester tester, String route) {
   addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
 }
 
+// The SDK finder does not recognize standalone Material tooltips that exclude semantics.
+Finder findTooltip(String message) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Tooltip &&
+      (widget.message ?? widget.richMessage?.toPlainText()) == message,
+  description: 'tooltip "$message"',
+);
+
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.tap(finder);
@@ -244,7 +252,7 @@ void main() {
       Future<void> openSettings() async {
         await tester.pumpWidget(StoreApp(productsClient: client));
         await tester.pumpAndSettle();
-        await tap(tester, find.byTooltip('إعدادات الحساب'));
+        await tap(tester, findTooltip('إعدادات الحساب'));
         final title = find.text('حسابي').first;
         expect(Directionality.of(tester.element(title)), TextDirection.rtl);
         await tap(tester, find.text('EN'));
@@ -277,7 +285,7 @@ void main() {
         '+970 555 123',
       );
       await tester.runAsync(() async {
-        await tester.tap(find.byTooltip('Change Photo'));
+        await tester.tap(findTooltip('Change Photo'));
         for (var attempt = 0; attempt < 100; attempt++) {
           await tester.pump();
           if (tester.widget<ProfileAvatar>(avatar).photo != null) return;
@@ -287,14 +295,14 @@ void main() {
       expect(tester.widget<ProfileAvatar>(avatar).photo, bytes);
       await tap(tester, find.text('Save Changes'));
       expect(find.text('Changes saved'), findsOneWidget);
-      await tap(tester, find.byTooltip(role == 'admin' ? 'Products' : 'Store'));
-      expect(find.byTooltip('Account Settings'), findsOneWidget);
+      await tap(tester, findTooltip(role == 'admin' ? 'Products' : 'Store'));
+      expect(findTooltip('Account Settings'), findsOneWidget);
       expect(tester.widget<ProfileAvatar>(avatar).photo, bytes);
       expect(
         find.text(role == 'admin' ? 'Product Management' : 'Store'),
         findsWidgets,
       );
-      if (role == 'customer') expect(find.byTooltip('Cart'), findsOneWidget);
+      if (role == 'customer') expect(findTooltip('Cart'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(StoreApp(productsClient: client));
       await tester.pumpAndSettle();
@@ -336,19 +344,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cotton shirt'), findsNothing);
     expect(find.widgetWithText(Card, 'Jeans'), findsOneWidget);
-    await tap(tester, find.byTooltip('Clear search'));
-    expect(find.byTooltip('Order Management'), findsOneWidget);
-    expect(find.byTooltip('Store preview'), findsOneWidget);
+    await tap(tester, findTooltip('Clear search'));
+    expect(findTooltip('Order Management'), findsOneWidget);
+    expect(findTooltip('Store preview'), findsOneWidget);
 
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpAndSettle();
+    final managementFooter = tester.widget<ShopFooter>(find.byType(ShopFooter));
     await tap(tester, find.text('Add Product'));
+    final editorFooter = tester.widget<ShopFooter>(find.byType(ShopFooter));
+    expect(editorFooter.flush, managementFooter.flush);
+    expect(editorFooter.inPanel, managementFooter.inPanel);
     expect(
-      tester.widget<Text>(find.text('Add Product').first).style?.fontSize,
+      editorFooter.children.map((item) => (item.icon as Icon).icon),
+      managementFooter.children.map((item) => (item.icon as Icon).icon),
+    );
+    expect(
+      editorFooter.children.singleWhere((item) => item.selected).label,
+      'Products',
+    );
+    expect(
+      tester.widget<Text>(find.text('Add product').first).style?.fontSize,
       ShopFontSize.pageTitle,
     );
-    expect(find.text('Product name'), findsOneWidget);
-    expect(find.byTooltip('Order Management'), findsOneWidget);
-    await tap(tester, find.byType(BackButton));
-    await tap(tester, find.byTooltip('Product options').first);
+    expect(find.widgetWithText(TextFormField, 'Product name'), findsOneWidget);
+    expect(find.text('Product information'), findsOneWidget);
+    expect(find.text('Photos & options'), findsOneWidget);
+    expect(find.text('Arabic name'), findsNothing);
+    final price = find.widgetWithText(TextFormField, 'Price');
+    final stock = find.widgetWithText(TextFormField, 'Stock');
+    expect(tester.getTopLeft(price).dy, tester.getTopLeft(stock).dy);
+    expect(tester.getCenter(price).dx, lessThan(tester.getCenter(stock).dx));
+    await tap(tester, find.text('عربي'));
+    expect(find.text('معلومات المنتج'), findsOneWidget);
+    await tap(tester, find.text('EN'));
+    expect(findTooltip('Order Management'), findsOneWidget);
+    await tap(tester, findTooltip('Products'));
+    await tap(tester, findTooltip('Product options').first);
     await tap(tester, find.text('Edit'));
     expect(find.text('Edit Product'), findsOneWidget);
     expect(find.text('Cotton shirt'), findsOneWidget);
@@ -401,11 +434,11 @@ void main() {
 
       await tap(tester, find.text('Product details'));
       await enter('Enter Arabic name', 'وشاح');
-      await enter('Enter English name', 'Linen scarf');
+      await enter('Product name', 'Linen scarf');
       await enter('Enter the Arabic description', 'وشاح خفيف من الكتان');
       await enter('Enter the English description', 'A lightweight linen scarf');
-      await enter('Enter price', '64.25');
-      await enter('Enter quantity', '5');
+      await enter('Price', '64.25');
+      await enter('Stock', '5');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await tap(tester, find.byType(DropdownButtonFormField<String>));
@@ -439,10 +472,10 @@ void main() {
       }
 
       await pick(
-        find.text('Add multiple photos'),
-        find.byTooltip('Remove detail.png'),
+        find.text('Add product photos'),
+        findTooltip('Remove detail.png'),
       );
-      expect(find.byTooltip('Remove front.png'), findsOneWidget);
+      expect(findTooltip('Remove front.png'), findsOneWidget);
       await tap(tester, find.text('Add color'));
       await tap(tester, find.text('Add another color'));
       final arColorFields = find.widgetWithText(
@@ -463,33 +496,32 @@ void main() {
       final chooseColorPhoto = find.text('Choose color photo');
       await pick(chooseColorPhoto.first, changeColorPhoto);
       await pick(chooseColorPhoto, changeColorPhoto, count: 2);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Example: S, M, L'),
-        'S, M، L, M',
-      );
+      await tap(tester, find.text('Add sizes'));
+      final sizeInput = find.widgetWithText(TextField, 'Example: S, M, L');
+      await tester.ensureVisible(sizeInput);
+      await tester.enterText(sizeInput, 'S, M، L, M');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await tap(tester, find.text('Add sizes'));
-      await tap(tester, find.widgetWithText(FilledButton, 'Add Product'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Add product'));
 
       Future<void> verifyPreview(String name, String price) async {
-        Navigator.of(
-          tester.element(find.text('Product Management')),
-        ).pushNamed('/preview/store');
+        Navigator.of(tester.element(find.text('Product Management')))
+            .pushNamed('/preview/store');
         await tester.pumpAndSettle();
-        await tap(tester, find.byTooltip('Filter products'));
+        await tap(tester, findTooltip('Filter products'));
         await tap(tester, find.byType(DropdownButtonFormField<String>));
         await tap(tester, find.text('Scarves').last);
         await tap(tester, find.text('Apply filters'));
         expect(find.text(name), findsOneWidget);
         expect(find.text(price), findsOneWidget);
         expect(find.text('Cotton shirt'), findsNothing);
-        expect(find.byTooltip('Cart'), findsNothing);
-        expect(find.byTooltip('Store preview'), findsOneWidget);
-        expect(find.byTooltip('Add $name to cart'), findsNothing);
+        expect(findTooltip('Cart'), findsNothing);
+        expect(findTooltip('Store preview'), findsOneWidget);
+        expect(findTooltip('Add $name to cart'), findsNothing);
         await tap(tester, find.text(name));
         expect(find.text('Product Details'), findsOneWidget);
-        expect(find.byTooltip('Photo 2'), findsOneWidget);
+        expect(findTooltip('Photo 2'), findsOneWidget);
         expect(find.text('Stone'), findsOneWidget);
         expect(find.text('Ivory'), findsOneWidget);
         expect(find.text('A lightweight linen scarf'), findsOneWidget);
@@ -502,7 +534,7 @@ void main() {
           expect(find.widgetWithText(ChoiceChip, size), findsOneWidget);
         }
         expect(find.text('Add to Cart'), findsNothing);
-        expect(find.byTooltip('Products'), findsOneWidget);
+        expect(findTooltip('Products'), findsOneWidget);
         await tap(tester, find.byType(BackButton));
         await tap(tester, find.byType(BackButton));
       }
@@ -522,12 +554,12 @@ void main() {
         tester,
         find.descendant(
           of: productRow,
-          matching: find.byTooltip('Product options'),
+          matching: findTooltip('Product options'),
         ),
       );
       await tap(tester, find.text('Edit'));
-      await enter('Enter English name', 'Silk scarf');
-      await enter('Enter price', '75.50');
+      await enter('Product name', 'Silk scarf');
+      await enter('Price', '75.50');
       await tap(tester, find.text('Save Changes'));
       await verifyPreview('Silk scarf', '₪75.50');
 
@@ -552,7 +584,7 @@ void main() {
       navigator.pushNamed(route);
       await tester.pumpAndSettle();
       expect(heading, findsOneWidget);
-      expect(find.byTooltip('Cart'), findsNothing);
+      expect(findTooltip('Cart'), findsNothing);
       navigator.pop();
       await tester.pumpAndSettle();
     }
@@ -586,7 +618,7 @@ void main() {
       {'available_for_sale': true},
     ]);
     expect(find.text('المخزون 24'), findsOneWidget);
-    await tap(tester, find.byTooltip('خيارات المنتج'));
+    await tap(tester, findTooltip('خيارات المنتج'));
     await tap(tester, find.text('تعديل'));
     expect(find.text('إيقاف البيع لا يغيّر المخزون'), findsOneWidget);
     await tap(tester, find.byType(Switch));
@@ -597,7 +629,7 @@ void main() {
     expect(find.text('غير متوفر للبيع'), findsOneWidget);
 
     for (final confirm in [false, true]) {
-      await tap(tester, find.byTooltip('خيارات المنتج'));
+      await tap(tester, findTooltip('خيارات المنتج'));
       await tap(tester, find.text('حذف'));
       expect(find.text('حذف المنتج؟'), findsOneWidget);
       await tap(tester, find.text(confirm ? 'حذف' : 'إلغاء'));
@@ -648,7 +680,7 @@ void main() {
         TextDirection.ltr,
       ),
     ]) {
-      await tap(tester, find.byTooltip(cart));
+      await tap(tester, findTooltip(cart));
       expect(
         Directionality.of(tester.element(find.text(emptyCart))),
         direction,
@@ -693,7 +725,7 @@ void main() {
     expect(tester.getTopLeft(third).dy, tester.getTopLeft(first).dy);
     expect(tester.getSize(footer).width, greaterThan(1200));
 
-    await tap(tester, find.byTooltip('Cart'));
+    await tap(tester, findTooltip('Cart'));
     expect(find.text('Your cart is empty'), findsOneWidget);
     expect(tester.getSize(footer).width, greaterThan(1200));
     await tester.binding.setSurfaceSize(const Size(390, 740));
@@ -745,8 +777,8 @@ void main() {
       await tester.pumpWidget(StoreApp(productsClient: client));
       await tester.pumpAndSettle();
       await tap(tester, find.text('EN'));
-      await tap(tester, find.byTooltip('Add Cotton tee to cart'));
-      expect(find.byTooltip('Photo 2'), findsOneWidget);
+      await tap(tester, findTooltip('Add Cotton tee to cart'));
+      expect(findTooltip('Photo 2'), findsOneWidget);
       final initialPhoto = tester
           .widget<CatalogPhoto>(find.byType(CatalogPhoto).first)
           .bytes;
@@ -772,7 +804,7 @@ void main() {
       await tap(tester, find.text('Add to Cart'));
       expect(find.textContaining('Black · M'), findsOneWidget);
 
-      await tap(tester, find.byTooltip('Store'));
+      await tap(tester, findTooltip('Store'));
       await tap(tester, find.text('Cotton tee'));
       await tap(tester, find.text('Ivory'));
       await tap(tester, find.text('L'));
@@ -783,7 +815,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(StoreApp(productsClient: client));
       await tester.pumpAndSettle();
-      await tap(tester, find.byTooltip('السلة'));
+      await tap(tester, findTooltip('السلة'));
       expect(find.textContaining('أسود · M'), findsOneWidget);
       expect(find.textContaining('عاجي · L'), findsOneWidget);
     },
@@ -805,9 +837,7 @@ void main() {
         await tester.pumpAndSettle();
         if (!arabic) await tap(tester, find.text('EN'));
 
-        final open = find.byTooltip(
-          arabic ? 'تصفية المنتجات' : 'Filter products',
-        );
+        final open = findTooltip(arabic ? 'تصفية المنتجات' : 'Filter products');
         final apply = find.text(arabic ? 'تطبيق الفلاتر' : 'Apply filters');
         final clear = find.text(arabic ? 'مسح الفلاتر' : 'Clear filters');
         await tap(tester, open);
@@ -862,12 +892,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Cotton shirt'), findsOneWidget);
       expect(find.text('Jeans'), findsNothing);
-      await tap(tester, find.byTooltip('Clear search'));
+      await tap(tester, findTooltip('Clear search'));
       expect(find.text('Jeans'), findsOneWidget);
       await tester.enterText(search, 'no such product');
       await tester.pumpAndSettle();
       await tap(tester, find.text('Show all products'));
-      final addShirt = find.byTooltip('Add Cotton shirt to cart');
+      final addShirt = findTooltip('Add Cotton shirt to cart');
       await tester.ensureVisible(addShirt);
       await tester.pumpAndSettle();
       await tap(tester, addShirt);
@@ -878,17 +908,17 @@ void main() {
         find.descendant(of: total, matching: find.text('₪95')),
         findsOneWidget,
       );
-      await tap(tester, find.byTooltip('Increase quantity'));
+      await tap(tester, findTooltip('Increase quantity'));
       expect(
         find.descendant(of: total, matching: find.text('₪190')),
         findsOneWidget,
       );
-      await tap(tester, find.byTooltip('Decrease quantity'));
+      await tap(tester, findTooltip('Decrease quantity'));
       expect(
         find.descendant(of: total, matching: find.text('₪95')),
         findsOneWidget,
       );
-      await tap(tester, find.byTooltip('Remove product'));
+      await tap(tester, findTooltip('Remove product'));
       expect(find.text('Your cart is empty'), findsOneWidget);
     },
   );
@@ -903,17 +933,17 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.text('EN'));
     await tap(tester, find.text('Jeans'));
-    expect(find.byTooltip('Cart'), findsOneWidget);
+    expect(findTooltip('Cart'), findsOneWidget);
     await tap(tester, find.text('Add to Cart'));
     expect(find.text('Jeans'), findsOneWidget);
-    await tap(tester, find.byTooltip('Store'));
-    await tap(tester, find.byTooltip('Add Jeans to cart'));
-    await tap(tester, find.byTooltip('Cart'));
+    await tap(tester, findTooltip('Store'));
+    await tap(tester, findTooltip('Add Jeans to cart'));
+    await tap(tester, findTooltip('Cart'));
     await tap(tester, find.text('Checkout'));
-    expect(find.byTooltip('Cart'), findsOneWidget);
+    expect(findTooltip('Cart'), findsOneWidget);
     await tap(tester, find.text('Choose delivery location'));
     expect(find.text('Delivery location'), findsOneWidget);
-    expect(find.byTooltip('Cart'), findsOneWidget);
+    expect(findTooltip('Cart'), findsOneWidget);
     await tap(tester, find.byType(BackButton));
     final continueToVisa = find.text('Continue to Visa');
     await tester.ensureVisible(continueToVisa);
@@ -931,7 +961,7 @@ void main() {
     await tap(tester, continueToVisa);
     expect(find.text('Visa Payment'), findsOneWidget);
     expect(find.text('VISA'), findsNothing);
-    expect(find.byTooltip('Cart'), findsOneWidget);
+    expect(findTooltip('Cart'), findsOneWidget);
     expect(find.text('₪240'), findsOneWidget);
     final cardFields = find.byType(TextField);
     expect(cardFields, findsNWidgets(4));
@@ -987,11 +1017,11 @@ void main() {
     expect(find.text('Back to cart'), findsOneWidget);
     await tap(tester, find.text('View my orders'));
     expect(find.text('Order #1'), findsOneWidget);
-    await tap(tester, find.byTooltip('Cart'));
+    await tap(tester, findTooltip('Cart'));
     expect(find.text('Your cart is empty'), findsOneWidget);
-    await tap(tester, find.byTooltip('Store'));
+    await tap(tester, findTooltip('Store'));
     expect(find.text('Cotton shirt'), findsOneWidget);
-    await tap(tester, find.byTooltip('My orders'));
+    await tap(tester, findTooltip('My orders'));
     expect(find.text('New'), findsOneWidget);
     await tap(tester, find.text('Order #1'));
     expect(find.text('Jeans × 2'), findsOneWidget);
@@ -1012,7 +1042,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tap(tester, find.text('EN'));
-    await tap(tester, find.byTooltip('My orders'));
+    await tap(tester, findTooltip('My orders'));
     await tap(tester, find.text('Order #1'));
     await tap(tester, find.text('Cancel order'));
     expect(find.text('Cancel this order?'), findsOneWidget);
@@ -1045,7 +1075,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tap(tester, find.text('EN'));
-    await tap(tester, find.byTooltip('Order Management'));
+    await tap(tester, findTooltip('Order Management'));
     expect(
       tester.widget<Text>(find.text('Order Management')).style?.fontSize,
       ShopFontSize.pageTitle,
@@ -1053,7 +1083,7 @@ void main() {
     final footer = find.byType(ShopFooter);
     expect(tester.getSize(footer).width, greaterThan(480));
     expect(tester.getBottomLeft(footer).dy, greaterThan(790));
-    expect(find.byTooltip('Cart'), findsNothing);
+    expect(findTooltip('Cart'), findsNothing);
     await tap(tester, find.text('Order #1'));
     await tap(tester, find.text('Update status'));
     await tap(tester, find.text('Preparing'));
@@ -1076,12 +1106,12 @@ void main() {
     );
     expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
     expect(find.text('Cancelled'), findsOneWidget);
-    await tap(tester, find.byTooltip('Store preview'));
-    expect(find.byTooltip('Filter products'), findsOneWidget);
+    await tap(tester, findTooltip('Store preview'));
+    expect(findTooltip('Filter products'), findsOneWidget);
     expect(tester.getSize(footer).width, greaterThan(480));
     expect(tester.getBottomLeft(footer).dy, greaterThan(790));
-    expect(find.byTooltip('Cart'), findsNothing);
-    await tap(tester, find.byTooltip('Products'));
+    expect(findTooltip('Cart'), findsNothing);
+    await tap(tester, findTooltip('Products'));
     expect(find.text('Product Management'), findsOneWidget);
   });
 
@@ -1099,27 +1129,27 @@ void main() {
         tester.getCenter(find.text('قميص قطني')).dx,
         lessThan(tester.getCenter(find.text('بنطال جينز')).dx),
       );
-      final addJeans = find.byTooltip('أضف بنطال جينز للسلة');
+      final addJeans = findTooltip('أضف بنطال جينز للسلة');
       await Scrollable.ensureVisible(tester.element(addJeans), alignment: 0.5);
       await tester.pumpAndSettle();
       await tap(tester, addJeans);
       expect(find.text('تفاصيل المنتج'), findsNothing);
-      await tap(tester, find.byTooltip('السلة'));
+      await tap(tester, findTooltip('السلة'));
       expect(find.text('بنطال جينز'), findsOneWidget);
       expect(find.text('قميص قطني'), findsNothing);
 
       await tap(tester, find.text('EN'));
-      await tap(tester, find.byTooltip('Store'));
+      await tap(tester, findTooltip('Store'));
       expect(
         tester.getCenter(find.text('Cotton shirt')).dx,
         greaterThan(tester.getCenter(find.text('Jeans')).dx),
       );
-      final backpack = find.byTooltip('Add Backpack to cart');
+      final backpack = findTooltip('Add Backpack to cart');
       await Scrollable.ensureVisible(tester.element(backpack), alignment: 0.5);
       await tester.pumpAndSettle();
       await tap(tester, backpack);
       expect(find.text('Product Details'), findsNothing);
-      await tap(tester, find.byTooltip('Cart'));
+      await tap(tester, findTooltip('Cart'));
       expect(find.text('Jeans'), findsOneWidget);
       expect(find.text('Backpack'), findsOneWidget);
       expect(find.text('Cotton shirt'), findsNothing);
@@ -1170,7 +1200,7 @@ void main() {
       find.widgetWithText(TextField, 'Search city or address'),
       findsOneWidget,
     );
-    await tap(tester, find.byTooltip('Enter address manually'));
+    await tap(tester, findTooltip('Enter address manually'));
     final addressField = find.widgetWithText(TextField, 'Delivery address');
     await tester.enterText(addressField, 'An unconfirmed address');
     await tap(tester, find.byType(BackButton));
@@ -1183,9 +1213,9 @@ void main() {
     expect(find.text('Building 5, floor 2, Hebron'), findsOneWidget);
     await tap(tester, find.text('Continue to Visa'));
     expect(find.text('Visa Payment'), findsOneWidget);
-    await tap(tester, find.byTooltip('Account'));
+    await tap(tester, findTooltip('Account'));
     expect(find.text('My account'), findsOneWidget);
-    await tap(tester, find.byTooltip('Cart'));
+    await tap(tester, findTooltip('Cart'));
     expect(find.text('Your cart is empty'), findsOneWidget);
   });
 
@@ -1220,18 +1250,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cotton shirt'), findsOneWidget);
     expect(find.text('Add Product'), findsNothing);
-    final addShirt = find.byTooltip('Add Cotton shirt to cart');
+    final addShirt = findTooltip('Add Cotton shirt to cart');
     await tester.ensureVisible(addShirt);
     await tester.pumpAndSettle();
     await tap(tester, addShirt);
     expect(find.text('Sign out'), findsNothing);
-    expect(find.byTooltip('Sign out'), findsNothing);
-    await tap(tester, find.byTooltip('Account'));
+    expect(findTooltip('Sign out'), findsNothing);
+    await tap(tester, findTooltip('Account'));
     expect(find.text('My account'), findsOneWidget);
-    await tap(tester, find.byTooltip('Cart'));
+    await tap(tester, findTooltip('Cart'));
     expect(find.textContaining('Quantity: 1'), findsOneWidget);
     expect(find.text('Sign out'), findsNothing);
-    await tap(tester, find.byTooltip('Account'));
+    await tap(tester, findTooltip('Account'));
     final signOut = find.widgetWithText(OutlinedButton, 'Sign out');
     await tester.ensureVisible(signOut);
     await tap(tester, signOut);
@@ -1247,7 +1277,7 @@ void main() {
       'test password',
     );
     await tap(tester, signIn);
-    await tap(tester, find.byTooltip('Cart'));
+    await tap(tester, findTooltip('Cart'));
     expect(find.text('Cotton shirt'), findsOneWidget);
     expect(find.textContaining('Quantity: 1'), findsOneWidget);
   });
@@ -1268,7 +1298,7 @@ void main() {
       of: password,
       matching: find.byType(EditableText),
     );
-    final showPassword = find.byTooltip('إظهار كلمة المرور');
+    final showPassword = findTooltip('إظهار كلمة المرور');
     expect(
       tester.getCenter(find.byIcon(Icons.lock_outline_rounded)).dx,
       greaterThan(tester.getCenter(showPassword).dx),

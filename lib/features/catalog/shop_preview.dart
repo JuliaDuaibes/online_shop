@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../shared/localization/shop_localizations.dart';
 import '../../shared/theme/shop_theme.dart';
 import '../../shared/utils/price_input.dart';
 import '../../shared/widgets/preview_ui.dart';
@@ -15,18 +16,22 @@ class Category {
   const Category(this.id, this.ar, this.en);
 
   final String id, ar, en;
-  String label(BuildContext context) => tr(context, ar, en);
+  String label(BuildContext context) => selectLocalizedText(context, ar, en);
 }
 
-String _normalizeSearch(String value) => latinDigits(value.toLowerCase())
-    .replaceAll(RegExp(r'[\u0610-\u061a\u0640\u064b-\u065f\u0670]'), '')
-    .replaceAll(RegExp('[أإآٱ]'), 'ا')
-    .replaceAll('ى', 'ي')
-    .replaceAll('ة', 'ه');
+String _normalizeSearch(String value) =>
+    latinDigits(value.toLowerCase())
+        .replaceAll(RegExp(r'[\u0610-\u061a\u0640\u064b-\u065f\u0670]'), '')
+        .replaceAll(RegExp('[أإآٱ]'), 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ة', 'ه');
 
-List<String> catalogSearchTerms(String value) => _normalizeSearch(
-  value,
-).trim().split(RegExp(r'\s+')).where((term) => term.isNotEmpty).toList();
+List<String> catalogSearchTerms(String value) =>
+    _normalizeSearch(value)
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((term) => term.isNotEmpty)
+        .toList();
 
 class PreviewProduct {
   const PreviewProduct(
@@ -57,7 +62,7 @@ class PreviewProduct {
   final ProductOptions options;
   final bool availableForSale, published, deleted;
 
-  String name(BuildContext context) => tr(context, ar, en);
+  String name(BuildContext context) => selectLocalizedText(context, ar, en);
   bool matchesSearch(List<String> terms) {
     if (terms.isEmpty) return true;
     final searchable = _normalizeSearch(
@@ -177,13 +182,7 @@ class _ShopPreviewState extends State<ShopPreview> {
 
   Future<bool> changeCartQuantity(CartLine line, int quantity) async {
     if (cart.pendingOrder != null) {
-      showCartMessage(
-        tr(
-          context,
-          'أكمِل تأكيد الطلب قبل تعديل السلة.',
-          'Finish confirming your order before changing the cart.',
-        ),
-      );
+      showCartMessage(shopText(context, 'catalog.cartLockedByPendingOrder'));
       return false;
     }
     try {
@@ -191,9 +190,7 @@ class _ShopPreviewState extends State<ShopPreview> {
       return true;
     } catch (_) {
       if (mounted) {
-        showCartMessage(
-          tr(context, 'تعذر حفظ السلة', 'Could not save the cart'),
-        );
+        showCartMessage(shopText(context, 'catalog.couldNotSaveTheCart'));
       }
       return false;
     }
@@ -233,13 +230,11 @@ class _ShopPreviewState extends State<ShopPreview> {
     if (mounted && notify) {
       FocusScope.of(context).unfocus();
       showCartMessage(
-        tr(
-          context,
-          'أُضيف ${product.name(context)} للسلة',
-          '${product.name(context)} added to cart',
-        ),
+        shopText(context, 'catalog.productAddedToCart', {
+          'product': product.name(context),
+        }),
         action: SnackBarAction(
-          label: tr(context, 'عرض السلة', 'View cart'),
+          label: shopText(context, 'catalog.viewCart'),
           onPressed: () => select(ShopTab.cart),
         ),
       );
@@ -308,9 +303,9 @@ class _ShopPreviewState extends State<ShopPreview> {
 
   Widget buildPage(BuildContext context) {
     final customerCart = widget.customerCart;
-    final storeLabel = tr(context, 'المتجر', 'Store');
-    final cartLabel = tr(context, 'السلة', 'Cart');
-    final ordersLabel = tr(context, 'طلباتي', 'My orders');
+    final storeLabel = shopText(context, 'common.store');
+    final cartLabel = shopText(context, 'common.cart');
+    final ordersLabel = shopText(context, 'common.myOrders');
     final inPanel = selection != ShopTab.store;
     final emptyCart =
         selection == ShopTab.cart &&
@@ -351,19 +346,13 @@ class _ShopPreviewState extends State<ShopPreview> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              tr(
-                                context,
-                                'تعذر تحميل المنتجات',
-                                'Could not load products',
-                              ),
+                              shopText(context, 'common.couldNotLoadProducts'),
                             ),
                             TextButton(
                               onPressed: () => setState(() {
                                 products = widget.loadProducts();
                               }),
-                              child: Text(
-                                tr(context, 'إعادة المحاولة', 'Retry'),
-                              ),
+                              child: Text(shopText(context, 'common.retry')),
                             ),
                           ],
                         )
@@ -414,13 +403,13 @@ class _ShopPreviewState extends State<ShopPreview> {
                   onChanged: (_) => setState(() {}),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: tr(context, 'ابحث عن منتج', 'Search products'),
+                    hintText: shopText(context, 'catalog.searchProducts'),
                     hintStyle: const TextStyle(color: catalogMuted),
                     prefixIcon: const Icon(Icons.search, color: catalogPrimary),
                     suffixIcon: search.text.isEmpty
                         ? null
                         : IconButton(
-                            tooltip: tr(context, 'مسح البحث', 'Clear search'),
+                            tooltip: shopText(context, 'common.clearSearch'),
                             onPressed: () => setState(search.clear),
                             icon: const Icon(Icons.close),
                           ),
@@ -443,7 +432,7 @@ class _ShopPreviewState extends State<ShopPreview> {
               ),
               const SizedBox(width: 10),
               IconButton.filledTonal(
-                tooltip: tr(context, 'تصفية المنتجات', 'Filter products'),
+                tooltip: shopText(context, 'catalog.filterProducts'),
                 onPressed: openFilters,
                 style: IconButton.styleFrom(
                   fixedSize: const Size(48, 48),
@@ -469,9 +458,7 @@ class _ShopPreviewState extends State<ShopPreview> {
             child: TextButton.icon(
               onPressed: () => setState(() => filters = noFilters),
               icon: const Icon(Icons.filter_alt_off_outlined),
-              label: Text(
-                tr(context, 'إزالة الفلاتر النشطة', 'Remove active filters'),
-              ),
+              label: Text(shopText(context, 'catalog.removeActiveFilters')),
             ),
           ),
         Expanded(
@@ -479,12 +466,8 @@ class _ShopPreviewState extends State<ShopPreview> {
               ? empty(
                   Icons.shopping_bag_outlined,
                   products.isEmpty
-                      ? tr(context, 'لا توجد منتجات بعد', 'No products yet')
-                      : tr(
-                          context,
-                          'لا توجد منتجات مطابقة',
-                          'No matching products',
-                        ),
+                      ? shopText(context, 'common.noProductsYet')
+                      : shopText(context, 'catalog.noMatchingProducts'),
                   action: products.isNotEmpty
                       ? OutlinedButton(
                           onPressed: () {
@@ -495,7 +478,7 @@ class _ShopPreviewState extends State<ShopPreview> {
                             });
                           },
                           child: Text(
-                            tr(context, 'عرض كل المنتجات', 'Show all products'),
+                            shopText(context, 'common.showAllProducts'),
                           ),
                         )
                       : null,
@@ -557,7 +540,7 @@ class _ShopPreviewState extends State<ShopPreview> {
 
   Widget categoryButton(Category? category) {
     final active = filters.category == category?.id;
-    final label = category?.label(context) ?? tr(context, 'الكل', 'All');
+    final label = category?.label(context) ?? shopText(context, 'catalog.all');
     return Semantics(
       selected: active,
       child: OutlinedButton(
@@ -662,10 +645,13 @@ class _ShopPreviewState extends State<ShopPreview> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  tr(
+                                  shopText(
                                     context,
-                                    '${priceLabel(product.price).substring(1)} ₪',
-                                    priceLabel(product.price),
+                                    'catalog.productCardPrice',
+                                    {
+                                      'price': priceLabel(product.price)
+                                          .substring(1),
+                                    },
                                   ),
                                   textDirection: TextDirection.ltr,
                                   maxLines: 1,
@@ -683,10 +669,10 @@ class _ShopPreviewState extends State<ShopPreview> {
                           Padding(
                             padding: const EdgeInsetsDirectional.only(start: 4),
                             child: IconButton(
-                              tooltip: tr(
+                              tooltip: shopText(
                                 context,
-                                'أضف ${product.name(context)} للسلة',
-                                'Add ${product.name(context)} to cart',
+                                'catalog.addNamedProductToCart',
+                                {'product': product.name(context)},
                               ),
                               onPressed:
                                   customerCart.productQuantity(product.id) <
@@ -784,39 +770,38 @@ class _ShopPreviewState extends State<ShopPreview> {
                                   ),
                             title: Text(
                               listed?.name(context) ??
-                                  tr(
-                                    context,
-                                    'المنتج رقم ${line.id}',
-                                    'Product #${line.id}',
-                                  ),
+                                  shopText(context, 'catalog.productNumber', {
+                                    'id': line.id,
+                                  }),
                             ),
                             subtitle: Text(
                               [
                                 ?selectedColor?.label(context),
                                 ?line.size,
                                 if (listed != null && product == null)
-                                  tr(
+                                  shopText(
                                     context,
-                                    'الخيار غير متاح. أزله من السلة.',
-                                    'This option is unavailable. Remove it from the cart.',
+                                    'catalog.cartOptionUnavailable',
                                   )
                                 else if (product == null)
-                                  tr(
+                                  shopText(
                                     context,
-                                    'المنتج غير متاح. أزله من السلة.',
-                                    'Product unavailable. Remove it from your cart.',
+                                    'catalog.cartProductUnavailable',
                                   )
                                 else if (overStock)
-                                  tr(
+                                  shopText(
                                     context,
-                                    'المتوفر الآن: $stock. خفّض الكمية.',
-                                    '$stock available now. Reduce the quantity.',
+                                    'catalog.cartQuantityExceedsStock',
+                                    {'stock': stock},
                                   )
                                 else
-                                  tr(
+                                  shopText(
                                     context,
-                                    'الكمية: ${entry.value} · ${priceLabel(product.price)} للقطعة',
-                                    'Quantity: ${entry.value} · ${priceLabel(product.price)} each',
+                                    'catalog.cartQuantityAndUnitPrice',
+                                    {
+                                      'quantity': entry.value,
+                                      'price': priceLabel(product.price),
+                                    },
                                   ),
                               ].join(' · '),
                             ),
@@ -843,10 +828,9 @@ class _ShopPreviewState extends State<ShopPreview> {
                                   children: [
                                     if (product != null) ...[
                                       IconButton(
-                                        tooltip: tr(
+                                        tooltip: shopText(
                                           context,
-                                          'تقليل الكمية',
-                                          'Decrease quantity',
+                                          'catalog.decreaseQuantity',
                                         ),
                                         onPressed:
                                             pending ||
@@ -883,10 +867,9 @@ class _ShopPreviewState extends State<ShopPreview> {
                                         ),
                                       ),
                                       IconButton(
-                                        tooltip: tr(
+                                        tooltip: shopText(
                                           context,
-                                          'زيادة الكمية',
-                                          'Increase quantity',
+                                          'catalog.increaseQuantity',
                                         ),
                                         onPressed:
                                             pending || totalQuantity >= stock
@@ -908,10 +891,9 @@ class _ShopPreviewState extends State<ShopPreview> {
                                       ),
                                     ],
                                     IconButton(
-                                      tooltip: tr(
+                                      tooltip: shopText(
                                         context,
-                                        'إزالة المنتج',
-                                        'Remove product',
+                                        'catalog.removeProduct',
                                       ),
                                       onPressed: pending
                                           ? null
@@ -933,7 +915,7 @@ class _ShopPreviewState extends State<ShopPreview> {
         ),
         if (valid && !pending)
           ListTile(
-            title: Text(tr(context, 'إجمالي السلة', 'Cart total')),
+            title: Text(shopText(context, 'catalog.cartTotal')),
             trailing: Text(
               priceLabel(draft.total),
               textDirection: TextDirection.ltr,
@@ -957,8 +939,8 @@ class _ShopPreviewState extends State<ShopPreview> {
               : null,
           child: Text(
             pending
-                ? tr(context, 'متابعة تأكيد الطلب', 'Resume order confirmation')
-                : tr(context, 'إتمام الطلب', 'Checkout'),
+                ? shopText(context, 'catalog.resumeOrderConfirmation')
+                : shopText(context, 'common.checkout'),
           ),
         ),
       ],
@@ -999,7 +981,7 @@ class _ShopPreviewState extends State<ShopPreview> {
           ),
           const SizedBox(height: 22),
           Text(
-            tr(context, 'سلتك فارغة', 'Your cart is empty'),
+            shopText(context, 'catalog.yourCartIsEmpty'),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: ShopFontSize.sectionTitle,
@@ -1022,7 +1004,7 @@ class _ShopPreviewState extends State<ShopPreview> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            child: Text(tr(context, 'تصفّح المتجر', 'Browse store')),
+            child: Text(shopText(context, 'catalog.browseStore')),
           ),
         ],
       ),
@@ -1126,11 +1108,11 @@ class _FilterSheetState extends State<_FilterSheet> {
         if (value!.trim().isEmpty) return null;
         final price = parse(value);
         if (price == null) {
-          return tr(context, 'أدخل سعراً صالحاً', 'Enter a valid price');
+          return shopText(context, 'catalog.enterAValidPrice');
         }
         final lower = parse(min.text);
         if (controller == max && lower != null && price < lower) {
-          return tr(context, 'أقل من الحد الأدنى', 'Below minimum');
+          return shopText(context, 'catalog.belowMinimum');
         }
         return null;
       },
@@ -1151,7 +1133,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                tr(context, 'تصفية المنتجات', 'Filter products'),
+                shopText(context, 'catalog.filterProducts'),
                 style: const TextStyle(
                   fontSize: ShopFontSize.sectionTitle,
                   fontWeight: FontWeight.bold,
@@ -1166,18 +1148,14 @@ class _FilterSheetState extends State<_FilterSheet> {
                       onPressed: () =>
                           setState(() => categories = widget.loadCategories()),
                       child: Text(
-                        tr(
-                          context,
-                          'تعذر تحميل التصنيفات. أعد المحاولة',
-                          'Could not load categories. Retry',
-                        ),
+                        shopText(context, 'catalog.categoriesLoadFailed'),
                       ),
                     );
                   }
                   final items = snapshot.data;
                   if (items == null) return const LinearProgressIndicator();
                   return labeledField(
-                    tr(context, 'التصنيف', 'Category'),
+                    shopText(context, 'common.category'),
                     DropdownButtonFormField<String>(
                       key: categoryField,
                       initialValue:
@@ -1194,7 +1172,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         DropdownMenuItem(
                           value: null,
                           child: Text(
-                            tr(context, 'كل التصنيفات', 'All categories'),
+                            shopText(context, 'catalog.allCategories'),
                           ),
                         ),
                         for (final item in items)
@@ -1214,14 +1192,14 @@ class _FilterSheetState extends State<_FilterSheet> {
                 children: [
                   Expanded(
                     child: bound(
-                      tr(context, 'الحد الأدنى للسعر', 'Minimum price'),
+                      shopText(context, 'catalog.minimumPrice'),
                       min,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: bound(
-                      tr(context, 'الحد الأقصى للسعر', 'Maximum price'),
+                      shopText(context, 'catalog.maximumPrice'),
                       max,
                     ),
                   ),
@@ -1245,12 +1223,12 @@ class _FilterSheetState extends State<_FilterSheet> {
                     ));
                   }
                 },
-                child: Text(tr(context, 'تطبيق الفلاتر', 'Apply filters')),
+                child: Text(shopText(context, 'catalog.applyFilters')),
               ),
               const SizedBox(height: 4),
               TextButton(
                 onPressed: () => Navigator.pop<Filters>(context, noFilters),
-                child: Text(tr(context, 'مسح الفلاتر', 'Clear filters')),
+                child: Text(shopText(context, 'catalog.clearFilters')),
               ),
             ],
           ),
@@ -1354,11 +1332,9 @@ class _ProductDetailsState extends State<ProductDetails> {
                         ),
                       ),
                       child: Tooltip(
-                        message: tr(
-                          context,
-                          'الصورة ${index + 1}',
-                          'Photo ${index + 1}',
-                        ),
+                        message: shopText(context, 'catalog.photoNumber', {
+                          'number': index + 1,
+                        }),
                         child: SizedBox.square(
                           dimension: 48,
                           child: CatalogPhoto(bytes: image, radius: 6),
@@ -1388,7 +1364,7 @@ class _ProductDetailsState extends State<ProductDetails> {
     final description = product.descriptionFor(context).trim();
 
     return ShopPage(
-      title: tr(context, 'تفاصيل المنتج', 'Product Details'),
+      title: shopText(context, 'catalog.productDetails'),
       language: widget.language,
       layout: ShopLayout.productDetails,
       body: SingleChildScrollView(
@@ -1447,7 +1423,7 @@ class _ProductDetailsState extends State<ProductDetails> {
                 ],
                 if (product.options.colors.isNotEmpty)
                   choices(
-                    tr(context, 'اللون', 'Color'),
+                    shopText(context, 'catalog.color'),
                     product.options.colors.map(
                       (item) => (value: item.name, label: item.label(context)),
                     ),
@@ -1464,7 +1440,7 @@ class _ProductDetailsState extends State<ProductDetails> {
                   ),
                 if (product.options.sizes.isNotEmpty)
                   choices(
-                    tr(context, 'المقاس', 'Size'),
+                    shopText(context, 'catalog.size'),
                     product.options.sizes.map(
                       (size) => (value: size, label: size),
                     ),
@@ -1511,22 +1487,14 @@ class _ProductDetailsState extends State<ProductDetails> {
                       },
                 label: Text(
                   product.stock <= 0
-                      ? tr(context, 'نفد المخزون', 'Out of stock')
+                      ? shopText(context, 'catalog.outOfStock')
                       : widget.remainingStock <= 0
-                      ? tr(
-                          context,
-                          'أضفت كل الكمية المتوفرة',
-                          'All available stock is in your cart',
-                        )
+                      ? shopText(context, 'catalog.allStockInCart')
                       : canAdd && !chosen
-                      ? tr(
-                          context,
-                          'اختر خيارات المنتج',
-                          'Choose product options',
-                        )
+                      ? shopText(context, 'catalog.chooseProductOptions')
                       : canAdd
-                      ? tr(context, 'أضف للسلة', 'Add to Cart')
-                      : tr(context, 'غير متوفر للبيع', 'Unavailable for sale'),
+                      ? shopText(context, 'catalog.addToCart')
+                      : shopText(context, 'common.unavailableForSale'),
                 ),
               ),
             ),

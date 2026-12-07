@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../shared/localization/shop_localizations.dart';
 import '../../shared/widgets/preview_ui.dart';
 import '../catalog/product_options.dart' show localizedProductText;
 import '../../shared/theme/shop_theme.dart';
@@ -38,11 +39,11 @@ class _OrderHistoryState extends State<OrderHistory> {
   }
 
   String statusLabel(OrderStatus status) => switch (status) {
-    OrderStatus.newOrder => tr(context, 'جديد', 'New'),
-    OrderStatus.preparing => tr(context, 'قيد التجهيز', 'Preparing'),
-    OrderStatus.shipped => tr(context, 'خرج للتوصيل', 'Out for delivery'),
-    OrderStatus.delivered => tr(context, 'تم التسليم', 'Delivered'),
-    OrderStatus.cancelled => tr(context, 'ملغى', 'Cancelled'),
+    OrderStatus.newOrder => shopText(context, 'orders.new'),
+    OrderStatus.preparing => shopText(context, 'orders.preparing'),
+    OrderStatus.shipped => shopText(context, 'orders.outForDelivery'),
+    OrderStatus.delivered => shopText(context, 'orders.delivered'),
+    OrderStatus.cancelled => shopText(context, 'orders.cancelled'),
   };
 
   Future<void> update(ShopOrder order, OrderStatus status) async {
@@ -54,22 +55,16 @@ class _OrderHistoryState extends State<OrderHistory> {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text(tr(context, 'إلغاء الطلب؟', 'Cancel this order?')),
-            content: Text(
-              tr(
-                context,
-                'سترجع الكميات إلى المخزون.',
-                'The quantities will return to stock.',
-              ),
-            ),
+            title: Text(shopText(context, 'orders.cancelThisOrder')),
+            content: Text(shopText(context, 'orders.cancelReturnsStock')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: Text(tr(context, 'رجوع', 'Back')),
+                child: Text(shopText(context, 'orders.back')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: Text(tr(context, 'إلغاء الطلب', 'Cancel order')),
+                child: Text(shopText(context, 'orders.cancelOrder')),
               ),
             ],
           ),
@@ -93,21 +88,9 @@ class _OrderHistoryState extends State<OrderHistory> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(switch (code) {
-            'stock_limit' => tr(
-              context,
-              'إرجاع الكمية يتجاوز حد المخزون.',
-              'Restoring these items would exceed the stock limit.',
-            ),
-            'invalid_order_status' => tr(
-              context,
-              'تغيّرت حالة الطلب. راجع حالته الحالية.',
-              'The order status changed. Check its current status.',
-            ),
-            _ => tr(
-              context,
-              'تعذر تحديث حالة الطلب. راجع القائمة وحاول مجدداً.',
-              'Could not update the order. Refresh the list and try again.',
-            ),
+            'stock_limit' => shopText(context, 'orders.restoreStockLimit'),
+            'invalid_order_status' => shopText(context, 'orders.statusChanged'),
+            _ => shopText(context, 'orders.updateFailed'),
           }),
         ),
       );
@@ -127,13 +110,7 @@ class _OrderHistoryState extends State<OrderHistory> {
         return Center(
           child: TextButton(
             onPressed: reload,
-            child: Text(
-              tr(
-                context,
-                'تعذر تحميل الطلبات. أعد المحاولة',
-                'Could not load orders. Retry',
-              ),
-            ),
+            child: Text(shopText(context, 'orders.loadFailed')),
           ),
         );
       }
@@ -156,7 +133,7 @@ class _OrderHistoryState extends State<OrderHistory> {
                         size: 40,
                       ),
                       const SizedBox(height: 12),
-                      Text(tr(context, 'لا توجد طلبات بعد', 'No orders yet')),
+                      Text(shopText(context, 'orders.noOrdersYet')),
                     ],
                   ),
                 )
@@ -168,9 +145,8 @@ class _OrderHistoryState extends State<OrderHistory> {
 
   Widget orderCard(ShopOrder order) {
     final id = order.receipt.id;
-    final date = MaterialLocalizations.of(
-      context,
-    ).formatMediumDate(order.createdAt);
+    final date = MaterialLocalizations.of(context)
+        .formatMediumDate(order.createdAt);
     final status = statusLabel(order.status);
     final cancelled = order.status == OrderStatus.cancelled;
     final colors = Theme.of(context).colorScheme;
@@ -181,9 +157,8 @@ class _OrderHistoryState extends State<OrderHistory> {
     return Card(
       margin: EdgeInsets.zero,
       color: Color.lerp(catalogSurface, statusBackground, .55),
-      shape: catalogShape(
-        widget.admin ? 20 : 22,
-      ).copyWith(side: BorderSide(color: accent.withValues(alpha: .45))),
+      shape: catalogShape(widget.admin ? 20 : 22)
+          .copyWith(side: BorderSide(color: accent.withValues(alpha: .45))),
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
@@ -203,7 +178,7 @@ class _OrderHistoryState extends State<OrderHistory> {
           ),
         ),
         title: Text(
-          tr(context, 'طلب رقم $id', 'Order #$id'),
+          shopText(context, 'orders.orderNumber', {'id': id}),
           style: TextStyle(
             color: catalogText,
             fontSize: ShopFontSize.body,
@@ -255,7 +230,7 @@ class _OrderHistoryState extends State<OrderHistory> {
                   Expanded(
                     child: Text(
                       [
-                        '${tr(context, item.ar, item.en)} × ${item.quantity}',
+                        '${selectLocalizedText(context, item.ar, item.en)} × ${item.quantity}',
                         ?localizedProductText(
                           context,
                           item.colorAr,
@@ -275,13 +250,13 @@ class _OrderHistoryState extends State<OrderHistory> {
             ),
           const Divider(),
           Text(
-            '${tr(context, 'الإجمالي', 'Total')} ${priceLabel(order.total)}',
+            '${shopText(context, 'common.total')} ${priceLabel(order.total)}',
             style: catalogPriceStyle,
           ),
           Text(
             order.receipt.demoPaid
-                ? tr(context, 'فيزا تجريبية', 'Visa simulation')
-                : tr(context, 'غير مدفوع', 'Unpaid'),
+                ? shopText(context, 'orders.visaSimulation')
+                : shopText(context, 'orders.unpaid'),
           ),
           const SizedBox(height: 8),
           Text(order.name),
@@ -304,7 +279,7 @@ class _OrderHistoryState extends State<OrderHistory> {
                 child: Padding(
                   padding: const EdgeInsets.all(8),
                   child: Text(
-                    tr(context, 'تحديث الحالة', 'Update status'),
+                    shopText(context, 'orders.updateStatus'),
                     style: catalogPriceStyle,
                   ),
                 ),
@@ -321,7 +296,7 @@ class _OrderHistoryState extends State<OrderHistory> {
                     ? null
                     : () => update(order, OrderStatus.cancelled),
                 icon: const Icon(Icons.cancel_outlined),
-                label: Text(tr(context, 'إلغاء الطلب', 'Cancel order')),
+                label: Text(shopText(context, 'orders.cancelOrder')),
               ),
             ),
           ],

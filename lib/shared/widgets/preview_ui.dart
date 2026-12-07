@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../localization/shop_localizations.dart';
 import '../theme/shop_theme.dart';
 
 class CatalogPhoto extends StatelessWidget {
@@ -34,9 +35,6 @@ class CatalogPhoto extends StatelessWidget {
 }
 
 enum ShopLayout { standard, storefront, productDetails, customerPanel }
-
-String tr(BuildContext context, String ar, String en) =>
-    Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
 
 class ShopCartIcon extends StatelessWidget {
   const ShopCartIcon({super.key, this.size, this.add = false});
@@ -132,7 +130,7 @@ class LanguageButton extends StatelessWidget {
         children: [
           const Icon(Icons.language_rounded, size: 18),
           const SizedBox(width: 6),
-          Text(tr(context, 'EN', 'عربي')),
+          Text(shopText(context, 'common.switchLanguage')),
         ],
       ),
     );
@@ -159,18 +157,18 @@ class CustomerShopFooter extends StatelessWidget {
     final items = [
       (
         ShopTab.store,
-        tr(context, 'المتجر', 'Store'),
+        shopText(context, 'common.store'),
         const Icon(Icons.storefront_outlined),
       ),
-      (ShopTab.cart, tr(context, 'السلة', 'Cart'), const ShopCartIcon()),
+      (ShopTab.cart, shopText(context, 'common.cart'), const ShopCartIcon()),
       (
         ShopTab.orders,
-        tr(context, 'طلباتي', 'My orders'),
+        shopText(context, 'common.myOrders'),
         const Icon(Icons.receipt_long_outlined),
       ),
       (
         ShopTab.account,
-        tr(context, 'حسابي', 'Account'),
+        shopText(context, 'common.account'),
         const Icon(Icons.person_outline_rounded),
       ),
     ];

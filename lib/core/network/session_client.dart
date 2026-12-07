@@ -1,24 +1,90 @@
+import 'dart:io';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
-http.Client createSessionClient() => _SessionClient(http.Client());
+import 'api_config.dart';
 
-class _SessionClient extends http.BaseClient {
-  _SessionClient(this.client);
+http.Client createSessionClient() => SessionClient(
+  http.Client(),
+  Uri.parse(shopApiBaseUrl),
+  storage: Platform.isAndroid ? const FlutterSecureStorage() : null,
+);
 
-  final http.Client client;
-  String? cookie;
+Future<void> restoreSession(http.Client client) async {
+  if (client is SessionClient) await client._ensureRestored();
+}
+
+class SessionClient extends http.BaseClient {
+  SessionClient(this._client, this._apiBaseUrl, {this._storage});
+
+  static const _cookieName = 'online_shop_session';
+  final http.Client _client;
+  final Uri _apiBaseUrl;
+  final FlutterSecureStorage? _storage;
+  late final _storageKey = '$_cookieName:$_apiBaseUrl';
+  Future<void>? _restore;
+  String? _token;
+
+  Future<void> _ensureRestored() => _restore ??= _restoreToken();
+
+  Future<void> _restoreToken() async {
+    try {
+      _token = await _storage?.read(key: _storageKey);
+    } catch (_) {
+      _restore = null;
+      rethrow;
+    }
+  }
+
+  Future<void> _setToken(String? token) async {
+    _token = token;
+    if (token == null) {
+      await _storage?.delete(key: _storageKey);
+    } else {
+      await _storage?.write(key: _storageKey, value: token);
+    }
+  }
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    if (cookie case final value?) request.headers['Cookie'] = value;
-    final response = await client.send(request);
-    final session = response.headers['set-cookie']?.split(';').first;
-    if (session != null && session.startsWith('online_shop_session=')) {
-      cookie = session == 'online_shop_session=""' ? null : session;
+    final url = request.url;
+    final basePath = _apiBaseUrl.path;
+    if ((url.scheme != 'http' && url.scheme != 'https') ||
+        url.origin != _apiBaseUrl.origin ||
+        !url.path.startsWith('$basePath/')) {
+      return _client.send(request);
+    }
+
+    await _ensureRestored();
+    final token = _token;
+    final endpoint = url.path.substring(basePath.length);
+    final isLogin = request.method == 'POST' && endpoint == '/auth/login';
+    // Keep the session cookie scoped to the configured API even on redirects.
+    if (token != null || isLogin) request.followRedirects = false;
+    if (token != null) request.headers['Cookie'] = '$_cookieName=$token';
+
+    final response = await _client.send(request);
+    final endsSession =
+        (request.method == 'GET' &&
+            endpoint == '/auth/me' &&
+            response.statusCode == 401) ||
+        (request.method == 'POST' &&
+            (endpoint == '/auth/logout' || endpoint == '/auth/password') &&
+            response.statusCode == 204);
+    if (endsSession && token == _token) {
+      await _setToken(null);
+    } else if (isLogin && response.statusCode == 204) {
+      final cookie = response.headers['set-cookie']?.split(';').first;
+      const prefix = '$_cookieName=';
+      if (cookie != null && cookie.startsWith(prefix)) {
+        final value = cookie.substring(prefix.length);
+        if (value.isNotEmpty && value != '""') await _setToken(value);
+      }
     }
     return response;
   }
 
   @override
-  void close() => client.close();
+  void close() => _client.close();
 }

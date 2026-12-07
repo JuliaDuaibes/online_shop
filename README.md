@@ -1,20 +1,35 @@
-﻿# oline_shop
+# Online Shop
 
-Flutter storefront and demo checkout.
+A bilingual Flutter storefront with a FastAPI backend and a MariaDB database.
+Customers can browse products in Arabic or English, select colors and sizes,
+manage their cart, and track orders. Admins can manage the catalog, stock,
+availability, and order fulfillment.
+
+## Screenshots
+
+The screenshots show the Arabic interface with sample catalog data.
+
+### Customer storefront
+
+![Arabic storefront with a searchable product catalog and category filters](docs/screenshots/storefront.png)
+
+### Checkout
+
+![Arabic checkout with delivery details and an order summary](docs/screenshots/checkout.png)
+
+### Product management
+
+![Arabic admin dashboard with product stock, prices, and sale availability](docs/screenshots/product-management.png)
+
+### Sign in
+
+![Arabic sign-in page for customer and administrator accounts](docs/screenshots/sign-in.png)
 
 ## MariaDB catalog and authentication
 
-1. In phpMyAdmin, select the existing **online_shop** database. If this is a
-   fresh database with no `products` table, import
-   [backend/products.sql](backend/products.sql) first.
-2. Import [backend/categories.sql](backend/categories.sql) to create the shared
-   category list and link the existing products to their categories.
-3. With **online_shop** selected, open **Import**, select
-   [backend/auth.sql](backend/auth.sql), and click **Import**. This creates
-   `users`, `auth_sessions`, and `profile_image_chunks` and adds the full name
-   and phone fields used by Account Settings. Reapply this migration before
-   deploying the updated API to an existing database. It preserves existing
-   catalog rows and accounts.
+Use an existing **online_shop** MariaDB database with the schema already
+installed. To set up a new database, restore the schema from an existing
+database or backup before running the API.
 
 Run the following from the project root in PowerShell. Set `DB_USER` to your
 MariaDB account. Press Enter at the database password prompt if that account
@@ -36,15 +51,9 @@ $env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'MariaDB p
 Replace the example emails with the account emails. Each command prompts
 twice with hidden input. Public signup is disabled. Use a password of 12–256 characters.
 
-Import [backend/product_image_chunks.sql](backend/product_image_chunks.sql)
-into the **online_shop** database before running the API. New photos are stored
-in chunks, and existing photos remain available.
+New photos are stored in chunks, and existing photos remain available.
 
-Import [backend/orders.sql](backend/orders.sql) after `auth.sql`. It adds
-publication and sale availability with defaults that preserve existing catalog
-visibility for products in stock. It also creates orders and order items.
-Reapply `backend/orders.sql` to add fulfillment status and demo Visa support to
-an existing database. Checkout accepts any 16-digit dummy card number for its
+Checkout accepts any 16-digit dummy card number for its
 simulation. Card details stay in the browser. The API records a simulated
 payment with the order and inventory deduction in one transaction.
 Customers can view order history and cancel their own new or preparing orders
@@ -52,11 +61,7 @@ from **My orders**. Admins can open **Order
 Management** and move orders through preparation, delivery, and completion.
 Cancelling a new or preparing order restores its inventory once.
 
-Import [backend/product_options.sql](backend/product_options.sql) after `orders.sql`
-before running the API. It adds product galleries, color photos, sizes, and
-order-line selections. All options for a product share its stock quantity.
-Then import [backend/product_localization.sql](backend/product_localization.sql)
-for Arabic and English product descriptions and translated color names in orders.
+All options for a product share its stock quantity.
 
 In a second PowerShell window at the project root, run:
 
@@ -93,16 +98,10 @@ The default public demo permits reasonable request volume and is best-effort.
 Use `--dart-define=DELIVERY_GEOCODER_URL=https://your-photon-host` to point
 the app at another Photon instance. No map API key or local config file is required.
 
-## Getting Started
+## Tests
 
-This project is a starting point for a Flutter application.
+Run the Flutter widget tests from the project root.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+~~~powershell
+flutter test
+~~~

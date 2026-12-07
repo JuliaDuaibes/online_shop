@@ -1,7 +1,8 @@
 import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 
-import '../../shared/widgets/preview_ui.dart' show tr;
+import '../../shared/localization/shop_localizations.dart';
 
 typedef ProductChoice = ({String? color, String? size});
 
@@ -11,8 +12,8 @@ String? localizedProductText(
   String? en,
   String? fallback,
 ) {
-  final preferred = tr(context, ar ?? '', en ?? '');
-  if (preferred.isNotEmpty) return preferred;
+  final preferred = selectLocalizedText(context, ar, en);
+  if (preferred != null && preferred.isNotEmpty) return preferred;
   return [
     ar,
     en,

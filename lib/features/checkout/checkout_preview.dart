@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../shared/localization/shop_localizations.dart';
 import '../../shared/widgets/preview_ui.dart';
 import '../cart/cart_state.dart';
 import '../catalog/products_api.dart';
@@ -61,9 +62,9 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
   bool _validDeliveryValue(String value, int limit) =>
       value.isNotEmpty && value.length <= limit;
 
-  String? _deliveryError(String value, int limit, String ar, String en) =>
+  String? _deliveryError(String value, int limit, String key) =>
       _showDeliveryErrors && !_validDeliveryValue(value, limit)
-      ? tr(context, ar, en)
+      ? shopText(context, key)
       : null;
 
   int _total(String? pending) {
@@ -288,8 +289,8 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
         Expanded(
           child: Text(
             _deliveryLocation == null
-                ? tr(context, 'حدّد موقع التوصيل', 'Choose delivery location')
-                : tr(context, 'تغيير موقع التوصيل', 'Change delivery location'),
+                ? shopText(context, 'checkout.chooseDeliveryLocation')
+                : shopText(context, 'checkout.changeDeliveryLocation'),
             style: const TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: ShopFontSize.body,
@@ -303,7 +304,7 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
 
   @override
   Widget build(BuildContext context) => ShopPage(
-    title: tr(context, 'إتمام الطلب', 'Checkout'),
+    title: shopText(context, 'common.checkout'),
     language: Directionality(
       textDirection: TextDirection.ltr,
       child: widget.languageButton,
@@ -322,7 +323,7 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
             Semantics(
               header: true,
               child: Text(
-                tr(context, 'بيانات التوصيل', 'Delivery details'),
+                shopText(context, 'checkout.deliveryDetails'),
                 style: const TextStyle(
                   color: catalogText,
                   fontSize: ShopFontSize.sectionTitle,
@@ -337,14 +338,13 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
                 children: [
                   deliveryField(
                     id: 'checkout-name',
-                    label: tr(context, 'الاسم الكامل', 'Full name'),
+                    label: shopText(context, 'checkout.fullName'),
                     controller: _name,
                     focusNode: _nameFocus,
                     error: _deliveryError(
                       _name.text.trim(),
                       150,
-                      'أدخل اسم المستلم.',
-                      'Enter the recipient’s name.',
+                      'checkout.enterRecipientName',
                     ),
                     keyboardType: TextInputType.name,
                     autofillHints: const [AutofillHints.name],
@@ -354,14 +354,13 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
                   const SizedBox(height: 14),
                   deliveryField(
                     id: 'checkout-phone',
-                    label: tr(context, 'رقم الهاتف', 'Phone number'),
+                    label: shopText(context, 'checkout.phoneNumber'),
                     controller: _phone,
                     focusNode: _phoneFocus,
                     error: _deliveryError(
                       _phone.text.trim(),
                       40,
-                      'أدخل رقم هاتف للتوصيل.',
-                      'Enter a delivery phone number.',
+                      'checkout.enterADeliveryPhoneNumber',
                     ),
                     keyboardType: TextInputType.phone,
                     autofillHints: const [AutofillHints.telephoneNumber],
@@ -384,23 +383,14 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
             const SizedBox(height: 16),
             deliveryField(
               id: 'checkout-address',
-              label: tr(
-                context,
-                'عنوان التوصيل اليدوي',
-                'Manual delivery address',
-              ),
-              hint: tr(
-                context,
-                'الشارع، المبنى، الطابق',
-                'Street, building, floor',
-              ),
+              label: shopText(context, 'checkout.manualDeliveryAddress'),
+              hint: shopText(context, 'checkout.streetBuildingFloor'),
               controller: _address,
               focusNode: _addressFocus,
               error: _deliveryError(
                 _deliveryAddress,
                 1000,
-                'أدخل عنوان التوصيل أو اختر موقعًا.',
-                'Enter an address or choose a delivery location.',
+                'checkout.enterDeliveryAddress',
               ),
               keyboardType: TextInputType.streetAddress,
             ),
@@ -410,7 +400,7 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
               children: [
                 Expanded(
                   child: Text(
-                    tr(context, 'الإجمالي', 'Total'),
+                    shopText(context, 'common.total'),
                     style: const TextStyle(
                       color: catalogText,
                       fontSize: ShopFontSize.sectionTitle,
@@ -423,9 +413,8 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerEnd,
                     child: Text(
-                      priceLabel(
-                        _total(widget.cart.pendingOrder),
-                      ).replaceFirst('₪', '₪ '),
+                      priceLabel(_total(widget.cart.pendingOrder))
+                          .replaceFirst('₪', '₪ '),
                       textDirection: TextDirection.ltr,
                       style: catalogPriceStyle.copyWith(
                         fontSize: ShopFontSize.sectionTitle,
@@ -452,7 +441,7 @@ class _CheckoutPreviewState extends State<CheckoutPreview> {
               onPressed: _openPayment,
               iconAlignment: IconAlignment.end,
               icon: const Icon(Icons.credit_card_outlined, size: 25),
-              label: Text(tr(context, 'الدفع بالفيزا', 'Continue to Visa')),
+              label: Text(shopText(context, 'checkout.continueToVisa')),
             ),
           ]),
         ),
@@ -541,41 +530,16 @@ class _PaymentPreviewState extends State<PaymentPreview> {
   }.contains(errorCode);
 
   String errorMessage(BuildContext context) => switch (errorCode) {
-    'unavailable' => tr(
+    'unavailable' => shopText(context, 'checkout.itemUnavailable'),
+    'stock_changed' => shopText(context, 'checkout.stockChanged'),
+    'price_changed' => shopText(context, 'checkout.priceChanged'),
+    'option_changed' => shopText(context, 'checkout.optionChanged'),
+    'request_conflict' => shopText(
       context,
-      'أحد المنتجات لم يعد متاحاً. ارجع إلى السلة لإزالته.',
-      'An item is no longer available. Return to the cart to remove it.',
+      'checkout.confirmationRequestChanged',
     ),
-    'stock_changed' => tr(
-      context,
-      'المخزون الحالي أقل من الكمية المطلوبة. ارجع إلى السلة لتعديلها.',
-      'There is less stock than requested. Return to the cart to adjust the quantity.',
-    ),
-    'price_changed' => tr(
-      context,
-      'تغيّر سعر أحد المنتجات. راجع السعر الجديد في السلة.',
-      'An item price changed. Return to the cart to review it.',
-    ),
-    'option_changed' => tr(
-      context,
-      'اللون أو المقاس المختار لم يعد متاحًا. ارجع إلى السلة لتغييره.',
-      'The selected color or size is no longer available. Return to the cart to change it.',
-    ),
-    'request_conflict' => tr(
-      context,
-      'تغيّر طلب التأكيد. ارجع إلى السلة وراجع الطلب.',
-      'The confirmation request changed. Return to the cart to review the order.',
-    ),
-    'delivery' => tr(
-      context,
-      'ارجع إلى صفحة الطلب وأدخل اسماً ورقم هاتف وعنوان توصيل صالحاً.',
-      'Go back to checkout and enter a valid name, phone number, and delivery address.',
-    ),
-    _ => tr(
-      context,
-      'تعذر التحقق من حفظ الطلب. أعد محاولة التأكيد.',
-      'Could not verify that the order was saved. Retry confirmation.',
-    ),
+    'delivery' => shopText(context, 'checkout.invalidDeliveryDetails'),
+    _ => shopText(context, 'checkout.orderConfirmationFailed'),
   };
 
   static String digits(String value) =>
@@ -680,7 +644,7 @@ class _PaymentPreviewState extends State<PaymentPreview> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr(context, 'بيانات البطاقة', 'Card details'),
+              shopText(context, 'checkout.cardDetails'),
               style: const TextStyle(
                 color: catalogPrimary,
                 fontSize: ShopFontSize.sectionTitle,
@@ -689,31 +653,23 @@ class _PaymentPreviewState extends State<PaymentPreview> {
             ),
             const SizedBox(height: 5),
             Text(
-              tr(
-                context,
-                'محاكاة الدفع · استخدم بيانات غير حقيقية.',
-                'Payment simulation · Use dummy card details.',
-              ),
+              shopText(context, 'checkout.simulatedPaymentHint'),
               style: const TextStyle(color: catalogMuted),
             ),
             const SizedBox(height: 12),
             field(
-              label: tr(context, 'اسم حامل البطاقة', 'Cardholder'),
-              hint: tr(context, 'الاسم على البطاقة', 'Name on card'),
+              label: shopText(context, 'checkout.cardholder'),
+              hint: shopText(context, 'checkout.nameOnCard'),
               icon: Icons.person_outline,
               controller: holder,
               formatters: [LengthLimitingTextInputFormatter(60)],
               validate: (value) => value!.trim().isEmpty
-                  ? tr(
-                      context,
-                      'أدخلي اسم حامل البطاقة',
-                      'Enter a cardholder name',
-                    )
+                  ? shopText(context, 'checkout.enterACardholderName')
                   : null,
             ),
             const SizedBox(height: 12),
             field(
-              label: tr(context, 'رقم البطاقة', 'Card number'),
+              label: shopText(context, 'checkout.cardNumber'),
               hint: '0000 0000 0000 0000',
               icon: Icons.credit_card_outlined,
               controller: number,
@@ -721,11 +677,7 @@ class _PaymentPreviewState extends State<PaymentPreview> {
               formatters: [groupedDigits(16, 4, ' ')],
               validate: (value) => digits(value!).length == 16
                   ? null
-                  : tr(
-                      context,
-                      'رقم البطاقة لازم يكون 16 خانة',
-                      'Enter a 16-digit card number',
-                    ),
+                  : shopText(context, 'checkout.enterA16DigitCardNumber'),
             ),
             const SizedBox(height: 12),
             Row(
@@ -733,7 +685,7 @@ class _PaymentPreviewState extends State<PaymentPreview> {
               children: [
                 Expanded(
                   child: field(
-                    label: tr(context, 'تاريخ الانتهاء', 'Expiry date'),
+                    label: shopText(context, 'checkout.expiryDate'),
                     hint: 'MM/YY',
                     icon: Icons.calendar_month_outlined,
                     controller: expiry,
@@ -742,13 +694,13 @@ class _PaymentPreviewState extends State<PaymentPreview> {
                     validate: (value) =>
                         RegExp(r'^(0[1-9]|1[0-2])/\d{2}$').hasMatch(value!)
                         ? null
-                        : tr(context, 'أدخلي الشهر والسنة', 'Enter MM/YY'),
+                        : shopText(context, 'checkout.enterMmYy'),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: field(
-                    label: tr(context, 'رمز الأمان', 'Security code'),
+                    label: shopText(context, 'checkout.securityCode'),
                     hint: 'CVV',
                     icon: Icons.lock_outline,
                     controller: securityCode,
@@ -757,7 +709,7 @@ class _PaymentPreviewState extends State<PaymentPreview> {
                     formatters: [groupedDigits(3, 3, '')],
                     validate: (value) => digits(value!).length == 3
                         ? null
-                        : tr(context, 'أدخلي 3 أرقام', 'Enter 3 digits'),
+                        : shopText(context, 'checkout.enter3Digits'),
                   ),
                 ),
               ],
@@ -786,8 +738,8 @@ class _PaymentPreviewState extends State<PaymentPreview> {
           const SizedBox(height: 12),
           Text(
             saved.demoPaid
-                ? tr(context, 'تم الدفع التجريبي', 'Simulated payment complete')
-                : tr(context, 'تم تأكيد الطلب', 'Order confirmed'),
+                ? shopText(context, 'checkout.simulatedPaymentComplete')
+                : shopText(context, 'checkout.orderConfirmed'),
             style: const TextStyle(
               fontSize: ShopFontSize.sectionTitle,
               color: catalogText,
@@ -797,16 +749,12 @@ class _PaymentPreviewState extends State<PaymentPreview> {
           const SizedBox(height: 6),
           Text(
             saved.demoPaid
-                ? tr(
-                    context,
-                    'تم حفظ الطلب رقم ${saved.id} · دفع تجريبي',
-                    'Order #${saved.id} saved · Visa simulation',
-                  )
-                : tr(
-                    context,
-                    'تم حفظ الطلب رقم ${saved.id} · غير مدفوع',
-                    'Order #${saved.id} saved · Unpaid',
-                  ),
+                ? shopText(context, 'checkout.simulatedPaymentOrderSaved', {
+                    'id': saved.id,
+                  })
+                : shopText(context, 'checkout.unpaidOrderSaved', {
+                    'id': saved.id,
+                  }),
             textAlign: TextAlign.center,
             style: const TextStyle(color: catalogMuted),
           ),
@@ -822,7 +770,7 @@ class _PaymentPreviewState extends State<PaymentPreview> {
     return PopScope(
       canPop: !saving && receipt == null && !cartChanged,
       child: ShopPage(
-        title: tr(context, 'الدفع بالفيزا', 'Visa Payment'),
+        title: shopText(context, 'checkout.visaPayment'),
         language: widget.language,
         body: SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 12),
@@ -845,7 +793,7 @@ class _PaymentPreviewState extends State<PaymentPreview> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(tr(context, 'المبلغ المطلوب', 'Amount due')),
+                      child: Text(shopText(context, 'checkout.amountDue')),
                     ),
                     Text(
                       priceLabel(widget.total),
@@ -871,7 +819,7 @@ class _PaymentPreviewState extends State<PaymentPreview> {
               FilledButton.icon(
                 onPressed: widget.onViewOrders,
                 icon: const Icon(Icons.receipt_long_outlined),
-                label: Text(tr(context, 'عرض طلباتي', 'View my orders')),
+                label: Text(shopText(context, 'checkout.viewMyOrders')),
               ),
             if (errorCode != null)
               Padding(
@@ -892,12 +840,8 @@ class _PaymentPreviewState extends State<PaymentPreview> {
                     : const Icon(Icons.lock_outline),
                 label: Text(
                   saving
-                      ? tr(context, 'جاري تأكيد الطلب…', 'Confirming…')
-                      : tr(
-                          context,
-                          'تأكيد الدفع التجريبي',
-                          'Confirm simulated payment',
-                        ),
+                      ? shopText(context, 'checkout.confirming')
+                      : shopText(context, 'checkout.confirmSimulatedPayment'),
                 ),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 48),
@@ -915,8 +859,8 @@ class _PaymentPreviewState extends State<PaymentPreview> {
                     : () => Navigator.pop(context, true),
                 child: Text(
                   widget.onConfirm == null
-                      ? tr(context, 'العودة للمتجر', 'Back to Store')
-                      : tr(context, 'العودة للسلة', 'Back to cart'),
+                      ? shopText(context, 'checkout.backToStore')
+                      : shopText(context, 'checkout.backToCart'),
                 ),
               ),
             widget.buildFooter(!saving),

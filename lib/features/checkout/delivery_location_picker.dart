@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../shared/localization/shop_localizations.dart';
 import '../../shared/theme/shop_theme.dart';
-import '../../shared/widgets/preview_ui.dart';
 import 'checkout_ui.dart';
 import 'delivery_geocoder.dart';
 import 'delivery_location.dart';
@@ -145,7 +145,7 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
     final address = _selection.label;
     return CheckoutSurface(
       footer: widget.footer,
-      title: tr(context, 'موقع التوصيل', 'Delivery location'),
+      title: shopText(context, 'delivery.deliveryLocation'),
       language: widget.languageButton,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -176,15 +176,11 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                             });
                           },
                           decoration: checkoutField(
-                            tr(
-                              context,
-                              'ابحث عن مدينة أو عنوان',
-                              'Search city or address',
-                            ),
+                            shopText(context, 'delivery.searchCityOrAddress'),
                             fill: catalogSurface,
                             icon: IconButton(
                               color: catalogPrimary,
-                              tooltip: tr(context, 'بحث', 'Search'),
+                              tooltip: shopText(context, 'delivery.search'),
                               onPressed:
                                   !resolving &&
                                       _lookup != _LookupState.searching
@@ -199,18 +195,16 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                           const LinearProgressIndicator(color: catalogPrimary),
                         if (_lookup == _LookupState.empty)
                           Text(
-                            tr(
+                            shopText(
                               context,
-                              'لم يتم العثور على نتائج.',
-                              'No matching addresses found.',
+                              'delivery.noMatchingAddressesFound',
                             ),
                           ),
                         if (_lookup == _LookupState.failed)
                           Text(
-                            tr(
+                            shopText(
                               context,
-                              'تعذّر البحث عن العنوان. يمكنك تحديد دبوس أو كتابة العنوان.',
-                              'Address lookup is unavailable. You can place a pin or enter an address.',
+                              'delivery.addressLookupUnavailable',
                             ),
                           ),
                         for (final result in _results)
@@ -241,24 +235,21 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                               ),
                               title: Text(
                                 resolving
-                                    ? tr(
+                                    ? shopText(
                                         context,
-                                        'جارٍ تحديد العنوان…',
-                                        'Finding address…',
+                                        'delivery.findingAddress',
                                       )
                                     : address.isEmpty
-                                    ? tr(
+                                    ? shopText(
                                         context,
-                                        'حدّد نقطة على الخريطة',
-                                        'Choose a point on the map',
+                                        'delivery.chooseAPointOnTheMap',
                                       )
                                     : address,
                               ),
                               trailing: IconButton(
-                                tooltip: tr(
+                                tooltip: shopText(
                                   context,
-                                  'إدخال العنوان يدوياً',
-                                  'Enter address manually',
+                                  'delivery.enterAddressManually',
                                 ),
                                 icon: const Icon(
                                   Icons.edit_outlined,
@@ -277,7 +268,7 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                             onChanged: _editAddress,
                             keyboardType: TextInputType.streetAddress,
                             decoration: checkoutField(
-                              tr(context, 'عنوان التوصيل', 'Delivery address'),
+                              shopText(context, 'delivery.deliveryAddress'),
                             ),
                           ),
                       ],
@@ -354,7 +345,7 @@ class _DeliveryLocationPickerState extends State<DeliveryLocationPicker> {
                       resolving
                   ? null
                   : () => Navigator.pop(context, _selection),
-              child: Text(tr(context, 'تأكيد الموقع', 'Confirm location')),
+              child: Text(shopText(context, 'delivery.confirmLocation')),
             ),
           ),
         ],
