@@ -185,12 +185,11 @@ the cart and any pending order locally for each customer and API URL.
 
 ## Screenshots
 
-The screenshots show the Arabic interface with sample catalog data.
+The screenshots show the English interface with sample catalog data.
 
-- [Storefront](docs/screenshots/storefront.png)
-- [Checkout](docs/screenshots/checkout.png)
-- [Product management](docs/screenshots/product-management.png)
-- [Sign in](docs/screenshots/sign-in.png)
+<img src="docs/screenshots/storefront.png" alt="Storefront" width="320"> <img src="docs/screenshots/checkout.png" alt="Checkout" width="320">
+
+<img src="docs/screenshots/product-management.png" alt="Product management" width="320"> <img src="docs/screenshots/sign-in.png" alt="Sign in" width="320">
 
 ## Tests
 
