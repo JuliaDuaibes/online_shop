@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../core/network/api_config.dart';
+import 'catalog_models.dart';
 import 'product_options.dart';
-import 'shop_preview.dart';
 
 enum OrderStatus {
   newOrder('new'),

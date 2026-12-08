@@ -8,31 +8,10 @@ import '../../shared/localization/shop_localizations.dart';
 import '../../shared/theme/shop_theme.dart';
 import '../../shared/utils/price_input.dart';
 import '../../shared/widgets/preview_ui.dart';
+import '../catalog/catalog_localizations.dart';
+import '../catalog/catalog_models.dart';
 import '../catalog/product_options.dart';
 import '../catalog/products_api.dart';
-import '../catalog/shop_preview.dart';
-
-const _ink = Color(0xff161212);
-const _border = Color(0xffb9aba0);
-const _stockBackground = Color(0xfff4ebe1);
-const _editorPaper = Color(0xfffaf5f1);
-const _editorSurface = Color(0xfffdf9f8);
-const _editorLine = Color(0xffd2c3c0);
-const _editorTint = Color(0xfff6e8ea);
-const _editorBurgundy = Color(0xff741b3b);
-const _editorMuted = Color(0xff806f70);
-
-ButtonStyle _adminButtonStyle({Size minimumSize = const Size(0, 48)}) =>
-    FilledButton.styleFrom(
-      backgroundColor: catalogPrimary,
-      foregroundColor: Colors.white,
-      minimumSize: minimumSize,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: const TextStyle(
-        fontSize: ShopFontSize.body,
-        fontWeight: FontWeight.w700,
-      ),
-    );
 
 class AdminProductPage extends StatelessWidget {
   const AdminProductPage({
@@ -52,7 +31,7 @@ class AdminProductPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: editor ? _editorPaper : null,
+    backgroundColor: editor ? adminEditorPaper : null,
     body: SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,7 +42,8 @@ class AdminProductPage extends StatelessWidget {
                 : const EdgeInsets.fromLTRB(16, 16, 16, 20),
             child: Row(
               children: [
-                leading ?? BackButton(color: editor ? _editorBurgundy : _ink),
+                leading ??
+                    BackButton(color: editor ? adminEditorBurgundy : adminInk),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Semantics(
@@ -74,7 +54,7 @@ class AdminProductPage extends StatelessWidget {
                       child: Text(
                         title,
                         style: TextStyle(
-                          color: editor ? _editorBurgundy : _ink,
+                          color: editor ? adminEditorBurgundy : adminInk,
                           fontSize: ShopFontSize.pageTitle,
                           height: 1.12,
                           fontWeight: FontWeight.w700,
@@ -90,7 +70,7 @@ class AdminProductPage extends StatelessWidget {
                     icon: const Icon(Icons.language_rounded, size: 22),
                     label: Text(shopText(context, 'common.switchLanguage')),
                     style: TextButton.styleFrom(
-                      foregroundColor: _editorBurgundy,
+                      foregroundColor: adminEditorBurgundy,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
                   )
@@ -237,7 +217,7 @@ class _PreviewAdminState extends State<PreviewAdmin> {
     icon: const Icon(Icons.more_vert, color: catalogPrimary),
     padding: EdgeInsets.zero,
     style: IconButton.styleFrom(
-      backgroundColor: _stockBackground,
+      backgroundColor: adminStockBackground,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     enabled: !deleting.contains(product.id) && !updating.contains(product.id),
@@ -293,7 +273,7 @@ class _PreviewAdminState extends State<PreviewAdmin> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: _ink,
+                                  color: adminInk,
                                   fontWeight: FontWeight.w700,
                                   fontSize: ShopFontSize.body,
                                   height: 1.15,
@@ -381,11 +361,11 @@ class _PreviewAdminState extends State<PreviewAdmin> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _border),
+          borderSide: const BorderSide(color: adminBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _border),
+          borderSide: const BorderSide(color: adminBorder),
         ),
       ),
     );
@@ -393,7 +373,7 @@ class _PreviewAdminState extends State<PreviewAdmin> {
       onPressed: () => edit(),
       icon: const Icon(Icons.add, size: 23),
       label: Text(shopText(context, 'admin.addProductAction')),
-      style: _adminButtonStyle(),
+      style: adminButtonStyle(),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -571,19 +551,9 @@ final _arabicText = RegExp(r'[\u0600-\u06ff]');
 class _ColorDraft {
   _ColorDraft() : id = _newColorId(), isNew = true, ar = '', en = '';
 
-  _ColorDraft.existing(ProductColor color)
+  _ColorDraft.existing(ProductColor color, {required this.ar, required this.en})
     : id = color.name,
       isNew = false,
-      ar =
-          color.ar ??
-          (color.en == null && _arabicText.hasMatch(color.name)
-              ? color.name
-              : ''),
-      en =
-          color.en ??
-          (color.ar == null && !_arabicText.hasMatch(color.name)
-              ? color.name
-              : ''),
       photo = color.photo;
 
   final String id;
@@ -627,7 +597,19 @@ class _ProductEditorState extends State<_ProductEditor> {
   late final colorRows = [
     for (final color
         in widget.product?.options.colors ?? const <ProductColor>[])
-      _ColorDraft.existing(color),
+      _ColorDraft.existing(
+        color,
+        ar:
+            color.ar ??
+            (color.en == null && _arabicText.hasMatch(color.name)
+                ? color.name
+                : ''),
+        en:
+            color.en ??
+            (color.ar == null && !_arabicText.hasMatch(color.name)
+                ? color.name
+                : ''),
+      ),
   ];
   late final sizes = [...?widget.product?.options.sizes];
   bool optionsChanged = false;
@@ -891,7 +873,7 @@ class _ProductEditorState extends State<_ProductEditor> {
   );
 
   static const _sectionStyle = TextStyle(
-    color: _editorBurgundy,
+    color: adminEditorBurgundy,
     fontSize: 18,
     fontWeight: FontWeight.w700,
   );
@@ -899,11 +881,11 @@ class _ProductEditorState extends State<_ProductEditor> {
   InputDecoration decoration({String? hint, String? currency}) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(7),
-      borderSide: const BorderSide(color: _editorLine),
+      borderSide: const BorderSide(color: adminEditorLine),
     );
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: _editorMuted),
+      hintStyle: const TextStyle(color: adminEditorMuted),
       prefixIcon: currency == null
           ? null
           : Row(
@@ -915,7 +897,7 @@ class _ProductEditorState extends State<_ProductEditor> {
                 ),
                 const SizedBox(
                   height: 22,
-                  child: VerticalDivider(width: 1, color: _editorLine),
+                  child: VerticalDivider(width: 1, color: adminEditorLine),
                 ),
                 const SizedBox(width: 10),
               ],
@@ -927,7 +909,7 @@ class _ProductEditorState extends State<_ProductEditor> {
       enabledBorder: border,
       border: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: _editorBurgundy, width: 1.5),
+        borderSide: const BorderSide(color: adminEditorBurgundy, width: 1.5),
       ),
     );
   }
@@ -994,7 +976,7 @@ class _ProductEditorState extends State<_ProductEditor> {
           icon: const Icon(Icons.keyboard_arrow_down, color: catalogText),
           style: const TextStyle(color: catalogText, fontSize: 14),
           decoration: decoration(),
-          hint: Text(hint, style: const TextStyle(color: _editorMuted)),
+          hint: Text(hint, style: const TextStyle(color: adminEditorMuted)),
           items: [
             for (final item in items.values)
               DropdownMenuItem(
@@ -1052,8 +1034,8 @@ class _ProductEditorState extends State<_ProductEditor> {
                 thumbColor: const WidgetStatePropertyAll(Colors.white),
                 trackColor: WidgetStateProperty.resolveWith(
                   (states) => states.contains(WidgetState.selected)
-                      ? _editorBurgundy
-                      : const Color(0xffd4ccc5),
+                      ? adminEditorBurgundy
+                      : adminInactiveSwitchTrack,
                 ),
                 trackOutlineColor: const WidgetStatePropertyAll(
                   Colors.transparent,
@@ -1070,7 +1052,7 @@ class _ProductEditorState extends State<_ProductEditor> {
         Text(
           shopText(context, 'admin.saleAvailabilityHint'),
           style: const TextStyle(
-            color: Color(0xff766b64),
+            color: adminProductNote,
             fontSize: ShopFontSize.body,
           ),
         ),
@@ -1093,7 +1075,7 @@ class _ProductEditorState extends State<_ProductEditor> {
               tooltip: shopText(context, 'admin.changePhoto'),
               style: IconButton.styleFrom(
                 backgroundColor: catalogSurface,
-                foregroundColor: _ink,
+                foregroundColor: adminInk,
                 shape: const CircleBorder(),
               ),
               icon: const Icon(Icons.edit_outlined, size: 22),
@@ -1217,8 +1199,8 @@ class _ProductEditorState extends State<_ProductEditor> {
       Container(
         padding: padding ?? const EdgeInsets.fromLTRB(13, 10, 13, 10),
         decoration: BoxDecoration(
-          color: _editorSurface,
-          border: Border.all(color: _editorLine),
+          color: adminEditorSurface,
+          border: Border.all(color: adminEditorLine),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
@@ -1229,7 +1211,7 @@ class _ProductEditorState extends State<_ProductEditor> {
 
   Widget sectionHeading(IconData icon, String title) => Row(
     children: [
-      Icon(icon, color: _editorBurgundy, size: 23),
+      Icon(icon, color: adminEditorBurgundy, size: 23),
       const SizedBox(width: 10),
       Flexible(
         flex: 3,
@@ -1239,7 +1221,7 @@ class _ProductEditorState extends State<_ProductEditor> {
         ),
       ),
       const SizedBox(width: 12),
-      const Expanded(child: Divider(color: _editorLine)),
+      const Expanded(child: Divider(color: adminEditorLine)),
     ],
   );
 
@@ -1248,9 +1230,9 @@ class _ProductEditorState extends State<_ProductEditor> {
     child: TextButton(
       onPressed: pickingImage || gallery.length >= 8 ? null : addGallery,
       style: TextButton.styleFrom(
-        backgroundColor: _editorTint,
-        disabledBackgroundColor: _editorTint,
-        foregroundColor: _editorBurgundy,
+        backgroundColor: adminEditorTint,
+        disabledBackgroundColor: adminEditorTint,
+        foregroundColor: adminEditorBurgundy,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         minimumSize: const Size(0, 98),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -1269,7 +1251,7 @@ class _ProductEditorState extends State<_ProductEditor> {
             shopText(context, 'admin.uploadMultiplePhotos'),
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: _editorMuted,
+              color: adminEditorMuted,
               fontSize: 13,
               fontWeight: FontWeight.w500,
             ),
@@ -1288,9 +1270,9 @@ class _ProductEditorState extends State<_ProductEditor> {
     icon: Icon(icon, size: 17),
     label: Text(label),
     style: OutlinedButton.styleFrom(
-      foregroundColor: _editorBurgundy,
+      foregroundColor: adminEditorBurgundy,
       side: BorderSide(
-        color: onPressed == null ? _editorLine : _editorBurgundy,
+        color: onPressed == null ? adminEditorLine : adminEditorBurgundy,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       minimumSize: const Size(0, 30),
@@ -1326,7 +1308,7 @@ class _ProductEditorState extends State<_ProductEditor> {
         ],
       ),
     ],
-    const Divider(color: _editorLine, height: 12),
+    const Divider(color: adminEditorLine, height: 12),
     Row(
       children: [
         Expanded(
@@ -1345,7 +1327,7 @@ class _ProductEditorState extends State<_ProductEditor> {
       ],
     ),
     for (final row in colorRows) colorEditor(row),
-    const Divider(color: _editorLine, height: 5),
+    const Divider(color: adminEditorLine, height: 5),
     Row(
       children: [
         Expanded(
@@ -1358,7 +1340,7 @@ class _ProductEditorState extends State<_ProductEditor> {
               if (sizes.isEmpty && !showSizeInput)
                 Container(
                   decoration: const ShapeDecoration(
-                    color: _editorTint,
+                    color: adminEditorTint,
                     shape: StadiumBorder(),
                   ),
                   padding: const EdgeInsets.symmetric(
@@ -1405,7 +1387,7 @@ class _ProductEditorState extends State<_ProductEditor> {
           for (final size in sizes)
             InputChip(
               label: Text(size),
-              backgroundColor: _editorTint,
+              backgroundColor: adminEditorTint,
               onDeleted: pickingImage
                   ? null
                   : () => editOptions(() => sizes.remove(size)),
@@ -1420,7 +1402,7 @@ class _ProductEditorState extends State<_ProductEditor> {
       TextButton(
         onPressed: () => setState(() => showDetails = !showDetails),
         style: TextButton.styleFrom(
-          foregroundColor: _editorBurgundy,
+          foregroundColor: adminEditorBurgundy,
           padding: EdgeInsets.zero,
           alignment: AlignmentDirectional.centerStart,
         ),
@@ -1514,7 +1496,7 @@ class _ProductEditorState extends State<_ProductEditor> {
       ),
     ),
     const SizedBox(height: 6),
-    const Divider(color: _editorLine, height: 10),
+    const Divider(color: adminEditorLine, height: 10),
     availability(),
   ]);
 
@@ -1549,12 +1531,12 @@ class _ProductEditorState extends State<_ProductEditor> {
                     const SizedBox(height: 14),
                     FilledButton(
                       onPressed: saving || pickingImage ? null : save,
-                      style: _adminButtonStyle(minimumSize: const Size(0, 44))
+                      style: adminButtonStyle(minimumSize: const Size(0, 44))
                           .copyWith(
                             backgroundColor: WidgetStateProperty.resolveWith(
                               (states) => states.contains(WidgetState.disabled)
                                   ? null
-                                  : _editorBurgundy,
+                                  : adminEditorBurgundy,
                             ),
                             shape: const WidgetStatePropertyAll(
                               RoundedRectangleBorder(
@@ -1596,7 +1578,7 @@ class _UploadOutline extends CustomPainter {
         ),
       );
     final paint = Paint()
-      ..color = _editorBurgundy.withValues(alpha: .65)
+      ..color = adminEditorBurgundy.withValues(alpha: .65)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     for (final edge in outline.computeMetrics()) {

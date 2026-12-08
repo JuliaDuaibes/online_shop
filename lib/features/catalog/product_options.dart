@@ -1,25 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart';
-
-import '../../shared/localization/shop_localizations.dart';
-
 typedef ProductChoice = ({String? color, String? size});
-
-String? localizedProductText(
-  BuildContext context,
-  String? ar,
-  String? en,
-  String? fallback,
-) {
-  final preferred = selectLocalizedText(context, ar, en);
-  if (preferred != null && preferred.isNotEmpty) return preferred;
-  return [
-    ar,
-    en,
-    fallback,
-  ].whereType<String>().where((text) => text.isNotEmpty).firstOrNull;
-}
 
 class ProductPhoto {
   const ProductPhoto(this.name, this.bytes);
@@ -34,9 +15,6 @@ class ProductColor {
   final String name;
   final String? ar, en;
   final ProductPhoto photo;
-
-  String label(BuildContext context) =>
-      localizedProductText(context, ar, en, name)!;
 }
 
 class ProductOptions {

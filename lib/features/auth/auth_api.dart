@@ -42,7 +42,7 @@ class AuthApi {
   Future<ShopUser?> currentUser() async {
     final response = await client
         .get(Uri.parse('${ProductsApi.baseUrl}/auth/me'))
-        .timeout(const Duration(seconds: 20));
+        .timeout(const Duration(seconds: 30));
     if (response.statusCode == 401) return null;
     if (response.statusCode != 200) throw AuthFailure(response.statusCode);
     final user = jsonDecode(utf8.decode(response.bodyBytes)) as Map;

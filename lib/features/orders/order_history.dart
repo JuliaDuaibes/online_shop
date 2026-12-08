@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../shared/localization/shop_localizations.dart';
-import '../../shared/widgets/preview_ui.dart';
-import '../catalog/product_options.dart' show localizedProductText;
 import '../../shared/theme/shop_theme.dart';
+import '../../shared/widgets/preview_ui.dart';
+import '../catalog/catalog_localizations.dart' show localizedProductText;
 import '../catalog/products_api.dart';
 
 class OrderHistory extends StatefulWidget {
@@ -150,10 +150,10 @@ class _OrderHistoryState extends State<OrderHistory> {
     final status = statusLabel(order.status);
     final cancelled = order.status == OrderStatus.cancelled;
     final colors = Theme.of(context).colorScheme;
-    final accent = cancelled ? colors.error : const Color(0xff23643d);
+    final accent = cancelled ? colors.error : orderStatusAccent;
     final statusBackground = cancelled
         ? colors.errorContainer
-        : const Color(0xffd4ead8);
+        : orderStatusBackground;
     return Card(
       margin: EdgeInsets.zero,
       color: Color.lerp(catalogSurface, statusBackground, .55),

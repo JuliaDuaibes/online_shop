@@ -9,6 +9,33 @@ const catalogMuted = Color(0xff6d5d56);
 const catalogNeutral = Color(0xffefe1d6);
 const catalogPaper = Color(0xfffaf5ef);
 
+const adminInk = Color(0xff161212);
+const adminBorder = Color(0xffb9aba0);
+const adminStockBackground = Color(0xfff4ebe1);
+const adminEditorPaper = Color(0xfffaf5f1);
+const adminEditorSurface = Color(0xfffdf9f8);
+const adminEditorLine = Color(0xffd2c3c0);
+const adminEditorTint = Color(0xfff6e8ea);
+const adminEditorBurgundy = Color(0xff741b3b);
+const adminEditorMuted = Color(0xff806f70);
+const adminInactiveSwitchTrack = Color(0xffd4ccc5);
+const adminProductNote = Color(0xff766b64);
+
+const orderStatusAccent = Color(0xff23643d);
+const orderStatusBackground = Color(0xffd4ead8);
+
+ButtonStyle adminButtonStyle({Size minimumSize = const Size(0, 48)}) =>
+    FilledButton.styleFrom(
+      backgroundColor: catalogPrimary,
+      foregroundColor: Colors.white,
+      minimumSize: minimumSize,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(
+        fontSize: ShopFontSize.body,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+
 abstract final class ShopFontSize {
   static const pageTitle = 28.0;
   static const sectionTitle = 20.0;

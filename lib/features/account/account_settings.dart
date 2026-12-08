@@ -29,7 +29,7 @@ class AccountSettings extends StatefulWidget {
 
   @override
   State<AccountSettings> createState() => _AccountSettingsState();
-}
+  }
 
 class _AccountSettingsState extends State<AccountSettings> {
   final name = TextEditingController();

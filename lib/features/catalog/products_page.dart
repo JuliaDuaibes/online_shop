@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/localization/shop_localizations.dart';
 import '../admin/preview_admin.dart';
+import 'catalog_models.dart';
 import 'products_api.dart';
-import 'shop_preview.dart' show PreviewProduct;
 
 class ProductsPage extends StatefulWidget {
   const ProductsPage({
