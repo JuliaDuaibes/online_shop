@@ -45,7 +45,7 @@ class _OrderHistoryState extends State<OrderHistory> {
     OrderStatus.delivered => shopText(context, 'orders.delivered'),
     OrderStatus.cancelled => shopText(context, 'orders.cancelled'),
   };
-
+  
   Future<void> update(ShopOrder order, OrderStatus status) async {
     final id = order.receipt.id;
     if (updating.contains(id)) return;

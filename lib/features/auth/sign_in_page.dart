@@ -7,10 +7,10 @@ import '../../shared/widgets/preview_ui.dart';
 import 'auth_api.dart';
 
 class SignInPage extends StatefulWidget {
-  const SignInPage({
+  const SignInPage({//constroctor
     super.key,
     required this.onToggleLanguage,
-    required this.api,
+    required this.api,//save the api instance
     required this.onAuthenticated,
   });
 
