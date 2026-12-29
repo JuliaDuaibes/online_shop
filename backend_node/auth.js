@@ -10,12 +10,9 @@ const {
 const {
     Credentials,
     User,
-    AccountSession,
-    ProfileFields,
     ProfileEdit,
     Profile,
     PasswordChange,
-    MIN_PASSWORD_LENGTH,
     MAX_PROFILE_IMAGE_BYTES
 } = require("./schemas/auth.schemas");
 
@@ -211,7 +208,7 @@ router.post("/login", async (req, res, next) => {
                     tokenDigest(token),
                     account.id,
                     expires.toISOString()
-                        .slice(0, 19)
+                        .slice(0, 23)
                         .replace("T", " ")
                 ]
             );
@@ -256,12 +253,12 @@ async function readPhoto(connection, userId) {
 }
 
 //
-function decodePhoto(value){
+function decodePhoto(value) {
 
     const photo = Buffer.from(value ,"base64");
 
-    if(photo.toString("base64") != value){
-        const error = new Error("Choose valid profile photo");
+    if(photo.toString("base64") !== value){
+        const error = new Error("Choose a valid profile photo");
         error.status = 422;
         throw error;
     }
@@ -270,11 +267,11 @@ function decodePhoto(value){
     const isPNG = photo.subarray(0,8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
     const isWebP = photo.subarray(0, 4).toString() === "RIFF" && photo.subarray(8, 12).toString() === "WEBP";
 
-    const supportedFromat = isJPEG || isPNG || isWebP ;
+    const supportedFormat = isJPEG || isPNG || isWebP ;
 
-    if(!supportedFromat || photo.length > MAX_PROFILE_IMAGE_BYTES){
+    if (!supportedFormat || photo.length > MAX_PROFILE_IMAGE_BYTES) {
 
-        const error = new Error("Choose a PNG or JPEG , WebP photo Up to 2MB");
+        const error = new Error("Choose a JPEG, PNG or WebP photo up to 2 MB");
         error.status = 422;
         throw error;
 
@@ -315,7 +312,7 @@ router.get("/profile", currentUser, async (req, res, next) => {
                     WHERE id = ?`,
                     [req.user.id]
                 );
-                //Get first user Profile from the guery array
+                //Get first user Profile from the query array
                 const profile = rows[0];
 
                 if(!profile){
@@ -343,13 +340,13 @@ router.get("/profile", currentUser, async (req, res, next) => {
     }
 });
 
-router.put("/profile", currentUser , async (req ,res, next) =>{
+router.put("/profile", currentUser, async (req, res, next) => {
 
     const result = ProfileEdit.safeParse(req.body);
 
     if(!result.success){
         return res.status(422).json({
-            detail :"Invaild profile edit"
+            detail: "Invalid credentials input"
         });
     }
 
@@ -360,10 +357,8 @@ router.put("/profile", currentUser , async (req ,res, next) =>{
         const savedPhoto = await withTransaction(
             async (connection) => {
                 const updated = await connection.query(
-                    'UPDATE users SET full_name = ? , phone =?  where id = ?'
-                    [
-                        profile.full_name ,profile.phone ,profile.id
-                    ]
+                    "UPDATE users SET full_name = ?, phone = ? WHERE id = ?",
+                    [profile.full_name, profile.phone, req.user.id]
                 );
                 if(updated.affectedRows === 0){
                     const error = new Error("Sign in required");
@@ -378,7 +373,7 @@ router.put("/profile", currentUser , async (req ,res, next) =>{
                     );
 
                     let index = 0;
-                    for(let offset =0 ; offset < photo.lenght ; offset += IMAGE_CHUNK_BYTES){
+                    for (let offset = 0; offset < photo.length; offset += IMAGE_CHUNK_BYTES) {
                         const chunk = photo.subarray(offset, offset + IMAGE_CHUNK_BYTES);
                         await connection.query('INSERT INTO profile_image_chunks (user_id , chunk_index , data) VALUES (? , ? , ? )',
                             [req.user.id,index,chunk]
@@ -424,7 +419,7 @@ router.post("/password", currentUser, async (req, res, next) => {
 
     if (!result.success) {
         return res.status(422).json({
-            detail: "Invalid password input"
+            detail: "Invalid credentials input"
         });
     }
 
@@ -540,6 +535,7 @@ router.post("/logout", async (req, res, next) => {
 //  EXPORTS
 
 module.exports = {
+    hashPassword,
     router,
     currentUser,
     requireAdmin,

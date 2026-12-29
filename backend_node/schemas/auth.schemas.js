@@ -1,6 +1,9 @@
 const { z } = require("zod");
 
 const MIN_PASSWORD_LENGTH = 12;
+
+// Python counts Unicode code points, not UTF-16 code units.
+const password = z.string().min(1).refine(value => Array.from(value).length <= 256);
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024;
 
 // Validate login credentials
@@ -14,9 +17,7 @@ const Credentials = z.strictObject({
             "Enter a valid email address"
         ),
 
-    password: z.string()
-        .min(1)
-        .max(256)
+    password
 });
 
 // Define the user schema
@@ -39,7 +40,7 @@ const ProfileFields = z.strictObject({
 
 // Validate profile updates
 const ProfileEdit = ProfileFields.extend({
-    photo: z.string()
+    photo: z.string().trim()
         .max(4 * Math.ceil(MAX_PROFILE_IMAGE_BYTES / 3))
         .nullable()
         .default(null)
@@ -53,10 +54,8 @@ const Profile = ProfileFields.extend({
 
 // Validate password change requests
 const PasswordChange = z.strictObject({
-    current_password: z.string().min(1).max(256),
-    new_password: z.string()
-        .min(MIN_PASSWORD_LENGTH)
-        .max(256)
+    current_password: password,
+    new_password: password.refine(value => Array.from(value).length >= MIN_PASSWORD_LENGTH)
 });
 
 module.exports = {

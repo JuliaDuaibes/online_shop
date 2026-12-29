@@ -1,5 +1,5 @@
 const { z } = require("zod");
-const { IMAGE_CHRUNK_BYTES } = require("./database");
+const { IMAGE_CHUNK_BYTES } = require("./database");
 
 // Define product options limits
 const MAX_PHOTOS = 8;
@@ -141,9 +141,9 @@ async function readOptions(connection, productId) {
     }
 // Reconstruct the photos from the chunks and encode them in Base64
     for(const photo of photos) {
-        const imageChruncks = chunks.get(photo.image_name) || [];
+        const imageChunks = chunks.get(photo.slot) || [];
 
-        photo.image = Buffer.concat(imageChruncks).toString("base64");
+        photo.image = Buffer.concat(imageChunks).toString("base64");
 
         delete photo.slot;
     }
@@ -205,6 +205,7 @@ module.exports = {
     ProductPhoto,
     ProductColor,
     ProductOptions,
+    readOptionMetadata,
     readOptions,
     writeOptions
 };

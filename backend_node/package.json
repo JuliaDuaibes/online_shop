@@ -12,8 +12,10 @@
   "type": "commonjs",
   "dependencies": {
     "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
     "express": "^5.3.0",
     "mariadb": "^3.5.6",
+    "readline-sync": "^1.4.10",
     "zod": "^4.6.7"
   }
 }
