@@ -58,6 +58,23 @@ class AuthApi {
     return await currentUser() ?? (throw const AuthFailure(401));
   }
 
+  Future<ShopUser> signUp({
+    required String fullName,
+    required String phone,
+    required String email,
+    required String password,
+    required String confirmation,
+  }) async {
+    await _post('register', 201, {
+      'full_name': fullName.trim(),
+      'phone': phone.trim(),
+      'email': email.trim(),
+      'password': password,
+      'confirm_password': confirmation,
+    });
+    return await currentUser() ?? (throw const AuthFailure(401));
+  }
+
   Future<void> signOut() => _post('logout', 204);
 
   Future<AccountProfile> profile() => _profile();

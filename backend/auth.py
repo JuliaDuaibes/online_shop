@@ -8,6 +8,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
+from pymysql import IntegrityError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -34,6 +35,18 @@ class Credentials(BaseModel):
         if not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+", email):
             raise ValueError("Enter a valid email address")
         return email
+
+
+class Registration(Credentials):
+    full_name: str = Field(min_length=1, max_length=150)
+    phone: str = Field(min_length=1, max_length=40)
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=256, repr=False)
+    confirm_password: str = Field(max_length=256, repr=False)
+
+    @field_validator("full_name", "phone", mode="before")
+    @classmethod
+    def trim_contact(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class User(BaseModel):
@@ -106,6 +119,49 @@ def require_admin(user: User = Depends(current_user)) -> User:
     return user
 
 
+def create_session(cursor, user_id: int, request: Request) -> str:
+    token = secrets.token_urlsafe(32)
+    old_token = request.cookies.get(SESSION_COOKIE)
+    expires = datetime.now(timezone.utc).replace(tzinfo=None) + SESSION_DURATION
+    if old_token:
+        cursor.execute("DELETE FROM auth_sessions WHERE token_hash = %s", (token_digest(old_token),))
+    cursor.execute(
+        "INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (%s, %s, %s)",
+        (token_digest(token), user_id, expires),
+    )
+    return token
+
+
+def set_session_cookie(response: Response, token: str):
+    response.set_cookie(
+        SESSION_COOKIE, token, max_age=int(SESSION_DURATION.total_seconds()),
+        httponly=True, samesite="strict", secure=os.environ.get("SESSION_COOKIE_SECURE") == "1",
+    )
+    response.headers["Cache-Control"] = "no-store"
+
+
+@router.post("/register", status_code=201, response_model=AccountSession)
+def register(data: Registration, request: Request, response: Response):
+    if data.password != data.confirm_password:
+        raise HTTPException(422, "Passwords do not match")
+    password_hash = hash_password(data.password)
+    with database_cursor() as cursor:
+        try:
+            cursor.execute(
+                "INSERT INTO users (email, password_hash, role, full_name, phone) "
+                "VALUES (%s, %s, 'customer', %s, %s)",
+                (data.email, password_hash, data.full_name, data.phone),
+            )
+        except IntegrityError as exc:
+            if exc.args[0] == 1062:
+                raise HTTPException(409, "Email is already in use") from exc
+            raise
+        user_id = cursor.lastrowid
+        token = create_session(cursor, user_id, request)
+    set_session_cookie(response, token)
+    return AccountSession(id=user_id, email=data.email, role="customer")
+
+
 @router.post("/login", status_code=204)
 def login(credentials: Credentials, request: Request, response: Response):
     with database_cursor() as cursor:
@@ -121,9 +177,6 @@ def login(credentials: Credentials, request: Request, response: Response):
     if not hmac.compare_digest(derive_key(credentials.password, salt), expected) or not account:
         raise HTTPException(401, "Invalid email or password")
 
-    token = secrets.token_urlsafe(32)
-    old_token = request.cookies.get(SESSION_COOKIE)
-    expires = datetime.now(timezone.utc).replace(tzinfo=None) + SESSION_DURATION
     with database_cursor() as cursor:
         cursor.execute("DELETE FROM auth_sessions WHERE expires_at <= UTC_TIMESTAMP()")
     with database_cursor() as cursor:
@@ -131,17 +184,8 @@ def login(credentials: Credentials, request: Request, response: Response):
         locked = cursor.fetchone()
         if not locked or locked["password_hash"] != account["password_hash"]:
             raise HTTPException(401, "Invalid email or password")
-        if old_token:
-            cursor.execute("DELETE FROM auth_sessions WHERE token_hash = %s", (token_digest(old_token),))
-        cursor.execute(
-            "INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (%s, %s, %s)",
-            (token_digest(token), account["id"], expires),
-        )
-    response.set_cookie(
-        SESSION_COOKIE, token, max_age=int(SESSION_DURATION.total_seconds()),
-        httponly=True, samesite="strict", secure=os.environ.get("SESSION_COOKIE_SECURE") == "1",
-    )
-    response.headers["Cache-Control"] = "no-store"
+        token = create_session(cursor, account["id"], request)
+    set_session_cookie(response, token)
 
 
 def read_photo(cursor, user_id: int) -> Optional[str]:

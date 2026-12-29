@@ -59,9 +59,15 @@ class SessionClient extends http.BaseClient {
     await _ensureRestored();
     final token = _token;
     final endpoint = url.path.substring(basePath.length);
-    final isLogin = request.method == 'POST' && endpoint == '/auth/login';
+    final sessionStatus = request.method == 'POST'
+        ? switch (endpoint) {
+            '/auth/login' => 204,
+            '/auth/register' => 201,
+            _ => null,
+          }
+        : null;
     // Keep the session cookie scoped to the configured API even on redirects.
-    if (token != null || isLogin) request.followRedirects = false;
+    if (token != null || sessionStatus != null) request.followRedirects = false;
     if (token != null) request.headers['Cookie'] = '$_cookieName=$token';
 
     final response = await _client.send(request);
@@ -74,7 +80,7 @@ class SessionClient extends http.BaseClient {
             response.statusCode == 204);
     if (endsSession && token == _token) {
       await _setToken(null);
-    } else if (isLogin && response.statusCode == 204) {
+    } else if (response.statusCode == sessionStatus) {
       final cookie = response.headers['set-cookie']?.split(';').first;
       const prefix = '$_cookieName=';
       if (cookie != null && cookie.startsWith(prefix)) {

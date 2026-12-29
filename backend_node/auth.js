@@ -9,6 +9,7 @@ const {
 // Import authentication schemas
 const {
     Credentials,
+    Registration,
     User,
     ProfileEdit,
     Profile,
@@ -111,6 +112,93 @@ function requireAdmin(req, res, next) {
     next();
 }
 
+async function createSession(connection, userId, req) {
+    // Generate a new session token
+    const token = crypto.randomBytes(32)
+        .toString("base64url");
+
+    const oldToken = req.cookies?.[SESSION_COOKIE];
+
+    const expires = new Date(
+        Date.now() + SESSION_DURATION
+    );
+
+    // Delete the old session
+    if (oldToken) {
+        await connection.query(
+            "DELETE FROM auth_sessions WHERE token_hash = ?",
+            [tokenDigest(oldToken)]
+        );
+    }
+
+    // Save the new session
+    await connection.query(
+        `INSERT INTO auth_sessions
+         (token_hash, user_id, expires_at)
+         VALUES (?, ?, ?)`,
+        [
+            tokenDigest(token),
+            userId,
+            expires.toISOString()
+                .slice(0, 23)
+                .replace("T", " ")
+        ]
+    );
+    return token;
+}
+
+function setSessionCookie(res, token) {
+    // Send the session cookie
+    res.cookie(SESSION_COOKIE, token, {
+        maxAge: SESSION_DURATION,
+        httpOnly: true,
+        sameSite: "strict",
+        secure: process.env.SESSION_COOKIE_SECURE === "1",
+        path: "/"
+    });
+
+    res.set("Cache-Control", "no-store");
+}
+
+router.post("/register", async (req, res, next) => {
+    const result = Registration.safeParse(req.body);
+    if (!result.success) {
+        return res.status(422).json({ detail: "Invalid credentials input" });
+    }
+    const data = result.data;
+    if (data.password !== data.confirm_password) {
+        return res.status(422).json({ detail: "Passwords do not match" });
+    }
+
+    try {
+        const passwordHash = await hashPassword(data.password);
+        const session = await withTransaction(async connection => {
+            let created;
+            try {
+                created = await connection.query(
+                    `INSERT INTO users (email, password_hash, role, full_name, phone)
+                     VALUES (?, ?, 'customer', ?, ?)`,
+                    [data.email, passwordHash, data.full_name, data.phone]
+                );
+            } catch (error) {
+                if (error.errno === 1062) {
+                    throw Object.assign(new Error("Email is already in use"), { status: 409 });
+                }
+                throw error;
+            }
+            const id = Number(created.insertId);
+            const token = await createSession(connection, id, req);
+            return { id, token };
+        });
+        setSessionCookie(res, session.token);
+        return res.status(201).json({
+            id: session.id, email: data.email, role: "customer", photo: null
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 //  LOGIN ENDPOINT 
 
 router.post("/login", async (req, res, next) => {
@@ -159,16 +247,6 @@ router.post("/login", async (req, res, next) => {
             });
         }
 
-        // Generate a new session token
-        const token = crypto.randomBytes(32)
-            .toString("base64url");
-
-        const oldToken = req.cookies?.[SESSION_COOKIE];
-
-        const expires = new Date(
-            Date.now() + SESSION_DURATION
-        );
-
         // Delete expired sessions
         await withTransaction(async (connection) => {
             await connection.query(
@@ -177,7 +255,7 @@ router.post("/login", async (req, res, next) => {
         });
 
         // Lock the account and save the new session
-        await withTransaction(async (connection) => {
+        const token = await withTransaction(async (connection) => {
             const rows = await connection.query(
                 "SELECT password_hash FROM users WHERE id = ? FOR UPDATE",
                 [account.id]
@@ -191,40 +269,10 @@ router.post("/login", async (req, res, next) => {
                 throw error;
             }
 
-            // Delete the old session
-            if (oldToken) {
-                await connection.query(
-                    "DELETE FROM auth_sessions WHERE token_hash = ?",
-                    [tokenDigest(oldToken)]
-                );
-            }
-
-            // Save the new session
-            await connection.query(
-                `INSERT INTO auth_sessions
-                 (token_hash, user_id, expires_at)
-                 VALUES (?, ?, ?)`,
-                [
-                    tokenDigest(token),
-                    account.id,
-                    expires.toISOString()
-                        .slice(0, 23)
-                        .replace("T", " ")
-                ]
-            );
+            return createSession(connection, account.id, req);
         });
 
-        // Send the session cookie
-        res.cookie(SESSION_COOKIE, token, {
-            maxAge: SESSION_DURATION,
-            httpOnly: true,
-            sameSite: "strict",
-            secure: process.env.SESSION_COOKIE_SECURE === "1",
-            path: "/"
-        });
-
-        res.set("Cache-Control", "no-store");
-
+        setSessionCookie(res, token);
         return res.status(204).end();
 
     } catch (error) {

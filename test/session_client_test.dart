@@ -24,6 +24,27 @@ void main() {
 
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
+  test(
+    'registration stores the session for the next profile request',
+    () async {
+      final client = clientFor((request) async {
+        if (request.url == me) {
+          expect(request.headers['cookie'], cookie);
+          return http.Response('{}', 200);
+        }
+        expect(request.followRedirects, isFalse);
+        return http.Response(
+          '{}',
+          201,
+          headers: {'set-cookie': '$cookie; HttpOnly; Path=/'},
+        );
+      });
+      await client.post(Uri.parse('$api/auth/register'));
+      await client.get(me);
+      expect(await storage.readAll(), {key: token});
+    },
+  );
+
   test('saves only the session value and restores it for its API', () async {
     final client = clientFor(
       (request) async => http.Response(

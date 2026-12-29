@@ -38,6 +38,13 @@ const ProfileFields = z.strictObject({
     phone: z.string().trim().max(40)
 });
 
+const Registration = Credentials.extend({
+    full_name: z.string().trim().min(1).refine(value => Array.from(value).length <= 150),
+    phone: z.string().trim().min(1).refine(value => Array.from(value).length <= 40),
+    password: password.refine(value => Array.from(value).length >= MIN_PASSWORD_LENGTH),
+    confirm_password: z.string().refine(value => Array.from(value).length <= 256)
+});
+
 // Validate profile updates
 const ProfileEdit = ProfileFields.extend({
     photo: z.string().trim()
@@ -60,6 +67,7 @@ const PasswordChange = z.strictObject({
 
 module.exports = {
     Credentials,
+    Registration,
     User,
     AccountSession,
     ProfileFields,

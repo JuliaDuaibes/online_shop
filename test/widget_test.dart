@@ -28,6 +28,7 @@ http.Client previewProductsClient({
   List<PreviewProduct> products = demoProducts,
   String? role = 'customer',
   String loginRole = 'customer',
+  int Function(Map<String, dynamic>)? onRegister,
   void Function(Map<String, dynamic>)? onOrder,
   VoidCallback? onCancelOrder,
   void Function(Map<String, dynamic>)? onProductSave,
@@ -135,6 +136,13 @@ http.Client previewProductsClient({
           200,
           headers: headers,
         );
+      case '/auth/register':
+        expect(request.method, 'POST');
+        final status = onRegister!(
+          jsonDecode(request.body) as Map<String, dynamic>,
+        );
+        if (status == 201) sessionRole = 'customer';
+        return http.Response('{}', status);
       case '/auth/login':
         sessionRole = loginRole;
         return http.Response('', 204);
@@ -223,6 +231,54 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('customer signup validates, handles duplicates and signs in', (
+    tester,
+  ) async {
+    final requests = <Map<String, dynamic>>[];
+    final client = previewProductsClient(
+      role: null,
+      onRegister: (body) {
+        requests.add(body);
+        return requests.length == 1 ? 409 : 201;
+      },
+    );
+    addTearDown(client.close);
+    await tester.pumpWidget(StoreApp(productsClient: client));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('ليس لديك حساب؟ أنشئ حسابًا'));
+    await tap(tester, find.text('EN'));
+    final fields = find.byType(TextFormField);
+    expect(fields, findsNWidgets(5));
+    const values = [
+      'Sam',
+      '0123',
+      'tester@example.test',
+      'my password 123',
+      'wrong',
+    ];
+    for (var i = 0; i < values.length; i++) {
+      await tester.enterText(fields.at(i), values[i]);
+    }
+    final submit = find.widgetWithText(FilledButton, 'Create account');
+    await tap(tester, submit);
+    expect(find.text('Passwords do not match'), findsOneWidget);
+    expect(requests, isEmpty);
+    await tester.enterText(fields.last, values[3]);
+    await tap(tester, submit);
+    expect(find.textContaining('already registered'), findsOneWidget);
+    expect(requests.single, {
+      'full_name': values[0],
+      'phone': values[1],
+      'email': values[2],
+      'password': values[3],
+      'confirm_password': values[3],
+    });
+    await tap(tester, submit);
+    expect(requests, hasLength(2));
+    expect(submit, findsNothing);
+    expect(find.text('Sign In'), findsNothing);
+  });
 
   for (final role in ['admin', 'customer']) {
     testWidgets('$role can save and reload account settings', (tester) async {
@@ -314,7 +370,7 @@ void main() {
       final signOut = find.widgetWithText(OutlinedButton, 'Sign out');
       await tester.ensureVisible(signOut);
       await tap(tester, signOut);
-      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Sign In'), findsOneWidget);
     });
   }
 
@@ -1231,7 +1287,7 @@ void main() {
     final arabicLogin = find.text('تسجيل الدخول').first;
     expect(Directionality.of(tester.element(arabicLogin)), TextDirection.rtl);
     await tap(tester, find.text('EN'));
-    final signIn = find.widgetWithText(FilledButton, 'Sign in');
+    final signIn = find.widgetWithText(FilledButton, 'Sign In');
     expect(Directionality.of(tester.element(signIn)), TextDirection.ltr);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Email'),
@@ -1280,6 +1336,37 @@ void main() {
     await tap(tester, findTooltip('Cart'));
     expect(find.text('Cotton shirt'), findsOneWidget);
     expect(find.textContaining('Quantity: 1'), findsOneWidget);
+  });
+
+  testWidgets('sign-in stays centered and bounded across screen sizes', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final client = previewProductsClient(role: null);
+    addTearDown(client.close);
+    await tester.pumpWidget(StoreApp(productsClient: client));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('EN'));
+    for (final size in const [
+      Size(375, 812),
+      Size(768, 1024),
+      Size(1440, 900),
+    ]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpAndSettle();
+      final button = find.widgetWithText(FilledButton, 'Sign In');
+      expect(tester.getCenter(button).dx, closeTo(size.width / 2, 1));
+      expect(tester.getSize(button).width, lessThanOrEqualTo(490));
+      expect(
+        tester.getCenter(find.text('Welcome Back')).dx,
+        closeTo(size.width / 2, 1),
+      );
+      expect(
+        tester.getCenter(find.byIcon(Icons.language_rounded)).dx,
+        greaterThan(size.width / 2),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('Arabic sign-in stays usable above the keyboard', (tester) async {
@@ -1342,7 +1429,7 @@ void main() {
         find.widgetWithText(TextFormField, 'Password'),
         'test password',
       );
-      await tap(tester, find.widgetWithText(FilledButton, 'Sign in'));
+      await tap(tester, find.widgetWithText(FilledButton, 'Sign In'));
       expect(
         find.text('Product Management'),
         role == 'admin' ? findsOneWidget : findsNothing,
